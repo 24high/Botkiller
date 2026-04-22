@@ -1,8 +1,9 @@
 <Window x:Class="Botkiller.App.Views.ChangeReviewWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:helpers="clr-namespace:Botkiller.App.Helpers"
-    Title="{helpers:Loc review.windowTitle}"
+        xmlns:helpers="clr-namespace:Botkiller.App.Helpers"
+        xmlns:views="clr-namespace:Botkiller.App.Views"
+        Title="{helpers:Loc review.windowTitle}"
         Width="1420"
         Height="820"
         MinWidth="1180"
@@ -10,6 +11,9 @@
         WindowStartupLocation="CenterOwner"
         Background="#F4F1EA"
         FontFamily="Segoe UI">
+    <Window.Resources>
+        <views:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </Window.Resources>
     <Grid Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -59,14 +63,14 @@
 
                         <Grid Grid.Row="1">
                             <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#5C6B79"
-                                       Visibility="{Binding HasRegularItems, Converter={x:Static BooleanToVisibilityConverter.Instance}, ConverterParameter=Invert}"
+                                       Visibility="{Binding HasRegularItems, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Invert}"
                                        Text="{helpers:Loc review.regular.empty}" />
 
                             <DataGrid ItemsSource="{Binding RegularItems}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
                                       SelectionMode="Extended" AlternationCount="2" HeadersVisibility="Column"
                                       GridLinesVisibility="Horizontal" RowBackground="#FFFDFC" AlternatingRowBackground="#F5F1EA"
                                       FrozenColumnCount="4"
-                                      Visibility="{Binding HasRegularItems, Converter={x:Static BooleanToVisibilityConverter.Instance}}">
+                                      Visibility="{Binding HasRegularItems, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <DataGrid.Columns>
                                     <DataGridCheckBoxColumn Header="{helpers:Loc review.column.apply}" Binding="{Binding ApplyChange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70" />
                                     <DataGridTemplateColumn Header="{helpers:Loc review.column.force}" Width="85">
@@ -110,14 +114,14 @@
 
                         <Grid Grid.Row="1">
                             <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#7E1111"
-                                       Visibility="{Binding HasScanOnlyItems, Converter={x:Static BooleanToVisibilityConverter.Instance}, ConverterParameter=Invert}"
+                                       Visibility="{Binding HasScanOnlyItems, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Invert}"
                                        Text="{helpers:Loc review.scanOnly.empty}" />
 
                             <DataGrid ItemsSource="{Binding ScanOnlyItems}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
                                       SelectionMode="Extended" AlternationCount="2" HeadersVisibility="Column"
                                       GridLinesVisibility="Horizontal" RowBackground="#FFFDFC" AlternatingRowBackground="#F8ECEC"
                                       FrozenColumnCount="4"
-                                      Visibility="{Binding HasScanOnlyItems, Converter={x:Static BooleanToVisibilityConverter.Instance}}">
+                                      Visibility="{Binding HasScanOnlyItems, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <DataGrid.Columns>
                                     <DataGridCheckBoxColumn Header="{helpers:Loc review.column.apply}" Binding="{Binding ApplyChange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70" />
                                     <DataGridTemplateColumn Header="{helpers:Loc review.column.force}" Width="85">
