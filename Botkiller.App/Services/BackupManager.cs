@@ -15,6 +15,9 @@ namespace Botkiller.App.Services
 {
     public sealed class BackupManager
     {
+        private const int RestorePointVerificationAttempts = 5;
+        private const int RestorePointVerificationDelayMilliseconds = 1000;
+
         private readonly RegistryHelper registryHelper;
         private readonly TaskSchedulerHelper taskSchedulerHelper;
         private readonly ServiceControllerFacade serviceControllerFacade;
@@ -43,6 +46,7 @@ namespace Botkiller.App.Services
 
             Directory.CreateDirectory(manifest.BackupDirectory);
             manifest.RestorePointResult = TryCreateRestorePoint("Botkiller Pre-Change Snapshot");
+            LogRestorePointResult(manifest.RestorePointResult);
 
             var allAutoruns = autorunItems == null ? new List<AutorunItem>() : autorunItems.ToList();
             var allServices = serviceItems == null ? new List<ServiceScanResult>() : serviceItems.ToList();
@@ -355,9 +359,17 @@ namespace Botkiller.App.Services
         {
             try
             {
+                var requestStartedUtc = DateTime.UtcNow;
+                var previousMaxSequenceNumber = GetRestorePoints().Select(item => item.SequenceNumber).DefaultIfEmpty(-1).Max();
+
                 using (var systemRestore = new ManagementClass("\\\\.\\root\\default", "SystemRestore", null))
                 using (var inputParameters = systemRestore.GetMethodParameters("CreateRestorePoint"))
                 {
+                    if (inputParameters == null)
+                    {
+                        return "Systemwiederherstellungspunkt nicht verfügbar: CreateRestorePoint-Parameter konnten nicht gelesen werden.";
+                    }
+
                     inputParameters["Description"] = description;
                     inputParameters["RestorePointType"] = 12;
                     inputParameters["EventType"] = 100;
@@ -368,7 +380,18 @@ namespace Botkiller.App.Services
                             ? Convert.ToInt32(outputParameters.Properties["ReturnValue"].Value, CultureInfo.InvariantCulture)
                             : -1;
 
-                        return returnValue == 0 ? "Systemwiederherstellungspunkt erstellt." : "Systemwiederherstellungspunkt nicht erstellt. Rückgabecode: " + returnValue.ToString(CultureInfo.InvariantCulture);
+                        if (returnValue != 0)
+                        {
+                            return "Systemwiederherstellungspunkt nicht erstellt. Rückgabecode: " + returnValue.ToString(CultureInfo.InvariantCulture);
+                        }
+
+                        var restorePoint = WaitForRestorePoint(description, requestStartedUtc, previousMaxSequenceNumber);
+                        if (restorePoint != null)
+                        {
+                            return string.Format(CultureInfo.InvariantCulture, "Systemwiederherstellungspunkt erstellt. Sequenz: {0}.", restorePoint.SequenceNumber);
+                        }
+
+                        return "Systemwiederherstellungspunkt von Windows angenommen, aber nicht nachweisbar. " + BuildRestorePointVerificationHint();
                     }
                 }
             }
@@ -377,6 +400,156 @@ namespace Botkiller.App.Services
                 logService.Warn("Systemwiederherstellungspunkt konnte nicht erstellt werden: " + ex.Message);
                 return "Systemwiederherstellungspunkt nicht verfügbar: " + ex.Message;
             }
+        }
+
+        private void LogRestorePointResult(string restorePointResult)
+        {
+            if (string.IsNullOrWhiteSpace(restorePointResult))
+            {
+                return;
+            }
+
+            if (IsRestorePointSuccess(restorePointResult))
+            {
+                logService.Info(restorePointResult);
+                return;
+            }
+
+            logService.Warn(restorePointResult);
+        }
+
+        private RestorePointInfo WaitForRestorePoint(string description, DateTime requestStartedUtc, int previousMaxSequenceNumber)
+        {
+            for (var attempt = 0; attempt < RestorePointVerificationAttempts; attempt++)
+            {
+                var candidates = GetRestorePoints()
+                    .Where(item => item.SequenceNumber > previousMaxSequenceNumber || (item.CreatedUtc.HasValue && item.CreatedUtc.Value >= requestStartedUtc.AddMinutes(-1)))
+                    .OrderByDescending(item => item.SequenceNumber)
+                    .ToList();
+
+                var exactMatch = candidates.FirstOrDefault(item => string.Equals(item.Description, description, StringComparison.OrdinalIgnoreCase));
+                if (exactMatch != null)
+                {
+                    return exactMatch;
+                }
+
+                if (candidates.Any())
+                {
+                    return candidates.First();
+                }
+
+                if (attempt + 1 < RestorePointVerificationAttempts)
+                {
+                    Thread.Sleep(RestorePointVerificationDelayMilliseconds);
+                }
+            }
+
+            return null;
+        }
+
+        private IList<RestorePointInfo> GetRestorePoints()
+        {
+            var restorePoints = new List<RestorePointInfo>();
+
+            using (var searcher = new ManagementObjectSearcher("\\\\.\\root\\default", "SELECT SequenceNumber, Description, CreationTime FROM SystemRestore"))
+            using (var collection = searcher.Get())
+            {
+                foreach (ManagementObject restorePoint in collection)
+                {
+                    using (restorePoint)
+                    {
+                        restorePoints.Add(new RestorePointInfo
+                        {
+                            SequenceNumber = Convert.ToInt32(restorePoint["SequenceNumber"], CultureInfo.InvariantCulture),
+                            Description = Convert.ToString(restorePoint["Description"], CultureInfo.InvariantCulture) ?? string.Empty,
+                            CreatedUtc = ParseRestorePointTime(Convert.ToString(restorePoint["CreationTime"], CultureInfo.InvariantCulture))
+                        });
+                    }
+                }
+            }
+
+            return restorePoints;
+        }
+
+        private static bool IsRestorePointSuccess(string restorePointResult)
+        {
+            return restorePointResult.StartsWith("Systemwiederherstellungspunkt erstellt", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string BuildRestorePointVerificationHint()
+        {
+            var hints = new List<string>();
+
+            using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore"))
+            {
+                if (TryReadRegistryDword(key, "DisableSR", out var disableSystemRestore) && disableSystemRestore != 0)
+                {
+                    hints.Add("Systemwiederherstellung ist per Registry deaktiviert.");
+                }
+
+                if (TryReadRegistryDword(key, "SystemRestorePointCreationFrequency", out var restorePointFrequency) && restorePointFrequency > 0)
+                {
+                    hints.Add("Windows-Frequenzlimit für Wiederherstellungspunkte: " + restorePointFrequency.ToString(CultureInfo.InvariantCulture) + " Minute(n).");
+                }
+            }
+
+            if (!hints.Any())
+            {
+                hints.Add("Häufige Ursachen sind deaktivierter Computerschutz oder das Windows-Frequenzlimit für Wiederherstellungspunkte.");
+            }
+
+            return string.Join(" ", hints);
+        }
+
+        private static bool TryReadRegistryDword(RegistryKey key, string valueName, out int value)
+        {
+            value = 0;
+            if (key == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                var rawValue = key.GetValue(valueName, null);
+                if (rawValue == null)
+                {
+                    return false;
+                }
+
+                value = Convert.ToInt32(rawValue, CultureInfo.InvariantCulture);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static DateTime? ParseRestorePointTime(string rawValue)
+        {
+            if (string.IsNullOrWhiteSpace(rawValue))
+            {
+                return null;
+            }
+
+            try
+            {
+                return ManagementDateTimeConverter.ToDateTime(rawValue).ToUniversalTime();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private sealed class RestorePointInfo
+        {
+            public int SequenceNumber { get; set; }
+
+            public string Description { get; set; }
+
+            public DateTime? CreatedUtc { get; set; }
         }
 
         private static RegistryValueKind ParseRegistryValueKind(string valueKind)

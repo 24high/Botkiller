@@ -1,7 +1,8 @@
 <Window x:Class="Botkiller.App.Views.ChangeReviewWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Änderungen prüfen"
+    xmlns:helpers="clr-namespace:Botkiller.App.Helpers"
+    Title="{helpers:Loc review.windowTitle}"
         Width="1420"
         Height="820"
         MinWidth="1180"
@@ -20,9 +21,9 @@
 
         <Border Background="#16324F" CornerRadius="10" Padding="18">
             <StackPanel>
-                <TextBlock Text="Änderungen vor dem Anwenden prüfen" FontSize="24" FontWeight="SemiBold" Foreground="White" />
+                <TextBlock Text="{helpers:Loc review.header.title}" FontSize="24" FontWeight="SemiBold" Foreground="White" />
                 <TextBlock Margin="0,8,0,0" Foreground="#E3EDF7" TextWrapping="Wrap"
-                           Text="Einträge abwählen, die beibehalten werden sollen. Notify-only Befunde bleiben unverändert, solange 'Erzwingen' nicht explizit aktiviert wird." />
+                           Text="{helpers:Loc review.header.description}" />
             </StackPanel>
         </Border>
 
@@ -32,47 +33,128 @@
 
         <Border Grid.Row="2" Margin="0,12,0,12" Background="#FFF1F1" BorderBrush="#C64545" BorderThickness="1" CornerRadius="8" Padding="12">
             <TextBlock Foreground="#7E1111" FontWeight="SemiBold" TextWrapping="Wrap"
-                       Text="Warnung: Erzwingt der Benutzer notify-only Änderungen, kann Windows beschädigt, unbootbar oder dauerhaft zerstört werden. Durch die Schutzliste blockierte Windows-Komponenten bleiben selbst bei aktiviertem Erzwingen unveränderbar." />
+                       Text="{helpers:Loc review.warning.description}" />
         </Border>
 
         <Border Grid.Row="3" Background="#FFFDFC" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="10" Padding="8">
-            <DataGrid ItemsSource="{Binding Items}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
-                      SelectionMode="Extended" AlternationCount="2" HeadersVisibility="Column"
-                      GridLinesVisibility="Horizontal" RowBackground="#FFFDFC" AlternatingRowBackground="#F5F1EA"
-                      FrozenColumnCount="4">
-                <DataGrid.Columns>
-                    <DataGridCheckBoxColumn Header="Ändern" Binding="{Binding ApplyChange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70" />
-                    <DataGridTemplateColumn Header="Erzwingen" Width="85">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <CheckBox IsChecked="{Binding ForceChangeRequested, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                          IsEnabled="{Binding CanForceChange}"
-                                          HorizontalAlignment="Center"
-                                          ToolTip="{Binding ForceState}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="Modus" Binding="{Binding Mode}" Width="140" IsReadOnly="True" />
-                    <DataGridTextColumn Header="Effektive Aktion" Binding="{Binding EffectiveAction}" Width="220" IsReadOnly="True" />
-                    <DataGridTextColumn Header="Kategorie" Binding="{Binding Category}" Width="95" IsReadOnly="True" />
-                    <DataGridTextColumn Header="Mechanismus" Binding="{Binding Mechanism}" Width="180" IsReadOnly="True" />
-                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="200" IsReadOnly="True" />
-                    <DataGridTextColumn Header="Quelle/Pfad" Binding="{Binding SourcePath}" Width="250" IsReadOnly="True" />
-                    <DataGridTextColumn Header="Befehl/Ziel" Binding="{Binding TargetCommand}" Width="250" IsReadOnly="True" />
-                    <DataGridTextColumn Header="Benutzerkontext" Binding="{Binding UserContext}" Width="130" IsReadOnly="True" />
-                    <DataGridTextColumn Header="Risiko" Binding="{Binding RiskScore}" Width="70" IsReadOnly="True" />
-                    <DataGridTextColumn Header="Force-Status" Binding="{Binding ForceState}" Width="300" IsReadOnly="True" />
-                </DataGrid.Columns>
-            </DataGrid>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Background="#F7FAFD" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="8" Padding="8">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="#16324F" Text="{helpers:Loc review.regular.title}" />
+                            <TextBlock Margin="0,4,0,0" Foreground="#35506C" TextWrapping="Wrap"
+                                       Text="{helpers:Loc review.regular.description}" />
+                        </StackPanel>
+
+                        <Grid Grid.Row="1">
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#5C6B79"
+                                       Visibility="{Binding HasRegularItems, Converter={x:Static BooleanToVisibilityConverter.Instance}, ConverterParameter=Invert}"
+                                       Text="{helpers:Loc review.regular.empty}" />
+
+                            <DataGrid ItemsSource="{Binding RegularItems}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
+                                      SelectionMode="Extended" AlternationCount="2" HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal" RowBackground="#FFFDFC" AlternatingRowBackground="#F5F1EA"
+                                      FrozenColumnCount="4"
+                                      Visibility="{Binding HasRegularItems, Converter={x:Static BooleanToVisibilityConverter.Instance}}">
+                                <DataGrid.Columns>
+                                    <DataGridCheckBoxColumn Header="{helpers:Loc review.column.apply}" Binding="{Binding ApplyChange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70" />
+                                    <DataGridTemplateColumn Header="{helpers:Loc review.column.force}" Width="85">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <CheckBox IsChecked="{Binding ForceChangeRequested, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          IsEnabled="{Binding CanForceChange}"
+                                                          HorizontalAlignment="Center"
+                                                          ToolTip="{Binding ForceState}" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.mode}" Binding="{Binding Mode}" Width="140" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.effectiveAction}" Binding="{Binding EffectiveAction}" Width="220" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.category}" Binding="{Binding Category}" Width="95" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.mechanism}" Binding="{Binding Mechanism}" Width="180" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.name}" Binding="{Binding Name}" Width="200" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.source}" Binding="{Binding SourcePath}" Width="250" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.target}" Binding="{Binding TargetCommand}" Width="250" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.userContext}" Binding="{Binding UserContext}" Width="130" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.risk}" Binding="{Binding RiskScore}" Width="70" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.forceState}" Binding="{Binding ForceState}" Width="300" IsReadOnly="True" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Row="2" Background="#FFF7F7" BorderBrush="#D9B8B8" BorderThickness="1" CornerRadius="8" Padding="8">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="#7E1111" Text="{helpers:Loc review.scanOnly.title}" />
+                            <TextBlock Margin="0,4,0,0" Foreground="#7E1111" TextWrapping="Wrap"
+                                       Text="{helpers:Loc review.scanOnly.description}" />
+                        </StackPanel>
+
+                        <Grid Grid.Row="1">
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#7E1111"
+                                       Visibility="{Binding HasScanOnlyItems, Converter={x:Static BooleanToVisibilityConverter.Instance}, ConverterParameter=Invert}"
+                                       Text="{helpers:Loc review.scanOnly.empty}" />
+
+                            <DataGrid ItemsSource="{Binding ScanOnlyItems}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
+                                      SelectionMode="Extended" AlternationCount="2" HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal" RowBackground="#FFFDFC" AlternatingRowBackground="#F8ECEC"
+                                      FrozenColumnCount="4"
+                                      Visibility="{Binding HasScanOnlyItems, Converter={x:Static BooleanToVisibilityConverter.Instance}}">
+                                <DataGrid.Columns>
+                                    <DataGridCheckBoxColumn Header="{helpers:Loc review.column.apply}" Binding="{Binding ApplyChange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70" />
+                                    <DataGridTemplateColumn Header="{helpers:Loc review.column.force}" Width="85">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <CheckBox IsChecked="{Binding ForceChangeRequested, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          IsEnabled="{Binding CanForceChange}"
+                                                          HorizontalAlignment="Center"
+                                                          ToolTip="{Binding ForceState}" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.mode}" Binding="{Binding Mode}" Width="140" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.effectiveAction}" Binding="{Binding EffectiveAction}" Width="220" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.category}" Binding="{Binding Category}" Width="95" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.mechanism}" Binding="{Binding Mechanism}" Width="180" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.name}" Binding="{Binding Name}" Width="200" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.source}" Binding="{Binding SourcePath}" Width="250" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.target}" Binding="{Binding TargetCommand}" Width="250" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.userContext}" Binding="{Binding UserContext}" Width="130" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.risk}" Binding="{Binding RiskScore}" Width="70" IsReadOnly="True" />
+                                    <DataGridTextColumn Header="{helpers:Loc review.column.forceState}" Binding="{Binding ForceState}" Width="300" IsReadOnly="True" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
         </Border>
 
         <Border Grid.Row="4" Margin="0,12,0,0" Background="#FFFDFC" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="10" Padding="12">
             <DockPanel LastChildFill="False">
                 <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Width="760"
-                           Text="Nur die hier freigegebenen Einträge werden nach dem Backup angewendet. Notify-only Befunde benötigen zusätzlich den Force-Haken; blockierte Windows-Komponenten bleiben unveränderbar." />
+                           Text="{helpers:Loc review.footer.description}" />
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="Abbrechen" Width="120" Margin="0,0,8,0" Click="CancelClick" />
-                    <Button Content="Backup und Änderungen starten" Width="240" Background="#275D38" Foreground="White" Click="ApplyClick" />
+                    <Button Content="{helpers:Loc common.cancel}" Width="120" Margin="0,0,8,0" Click="CancelClick" />
+                    <Button Content="{helpers:Loc review.button.apply}" Width="240" Background="#275D38" Foreground="White" Click="ApplyClick" />
                 </StackPanel>
             </DockPanel>
         </Border>

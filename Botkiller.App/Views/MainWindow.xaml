@@ -1,6 +1,8 @@
 <Window x:Class="Botkiller.App.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:helpers="clr-namespace:Botkiller.App.Helpers"
+    xmlns:services="clr-namespace:Botkiller.App.Services"
         Title="{Binding Title}"
         Width="1520"
         Height="960"
@@ -39,14 +41,20 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="Botkiller" FontSize="28" FontWeight="SemiBold" Foreground="White" />
+                    <TextBlock Text="{helpers:Loc app.title}" FontSize="28" FontWeight="SemiBold" Foreground="White" />
                     <TextBlock Margin="0,8,0,0" Foreground="#E3EDF7" TextWrapping="Wrap"
-                               Text="Defensive Admin- und Forensik-Anwendung für autorisierte Windows-11-Systeme. Standardfluss: Scan, Vorschau, Backup, explizite Bestätigung, dann reversible Änderung." />
+                               Text="{helpers:Loc main.subtitle}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                    <CheckBox Content="Nur Vorschau / Dry-Run" IsChecked="{Binding DryRunMode}" Foreground="White" FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <TextBlock Foreground="White" FontWeight="SemiBold" Text="{helpers:Loc main.language}" />
+                    <ComboBox Width="190"
+                              Margin="0,6,0,10"
+                              ItemsSource="{Binding Source={x:Static services:LocalizationService.Instance}, Path=AvailableLanguages}"
+                              SelectedItem="{Binding Source={x:Static services:LocalizationService.Instance}, Path=SelectedLanguage, Mode=TwoWay}"
+                              DisplayMemberPath="DisplayName" />
+                    <CheckBox Content="{helpers:Loc main.dryRun}" IsChecked="{Binding DryRunMode}" Foreground="White" FontWeight="SemiBold" Margin="0,0,0,8" />
                     <TextBlock Foreground="#FCD6C9" Width="340" TextWrapping="Wrap"
-                               Text="High deaktiviert nur nach zweiter Bestätigung. Kritische Windows-Kerndienste und heikle Persistenzpunkte bleiben scan-only oder sind hart geschützt." />
+                               Text="{helpers:Loc main.highRiskHint}" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -67,10 +75,10 @@
 
             <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <GroupBox Header="Autostartmechanismen">
+                    <GroupBox Header="{helpers:Loc main.group.autoruns}">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap"
-                                       Text="Alle aktivierten Mechanismen werden im Scan berücksichtigt. Registry-32/64-Sichten und versteckte Aufgaben werden getrennt bzw. mitgeführt." />
+                                       Text="{helpers:Loc main.group.autoruns.description}" />
                             <ScrollViewer VerticalScrollBarVisibility="Auto" Height="420">
                                 <ItemsControl ItemsSource="{Binding AutorunMechanisms}">
                                     <ItemsControl.ItemsPanel>
@@ -88,22 +96,22 @@
                         </DockPanel>
                     </GroupBox>
 
-                    <GroupBox Header="Dienste">
+                    <GroupBox Header="{helpers:Loc main.group.services}">
                         <StackPanel>
                             <TextBlock Margin="0,0,0,8" TextWrapping="Wrap"
-                                       Text="Auto- und Delayed-Auto-Start-Dienste werden immer gescannt. Die Stufe steuert nur, wie aggressiv optionale Dienste zur Deaktivierung vorgeschlagen werden." />
+                                       Text="{helpers:Loc main.group.services.description}" />
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton Content="Aus" GroupName="ServiceLevel" IsChecked="{Binding ServiceLevelOff}" Margin="0,0,12,0" />
-                                <RadioButton Content="Low" GroupName="ServiceLevel" IsChecked="{Binding ServiceLevelLow}" Margin="0,0,12,0" />
-                                <RadioButton Content="Medium" GroupName="ServiceLevel" IsChecked="{Binding ServiceLevelMedium}" Margin="0,0,12,0" />
-                                <RadioButton Content="High" GroupName="ServiceLevel" IsChecked="{Binding ServiceLevelHigh}" />
+                                <RadioButton Content="{helpers:Loc main.serviceLevel.off}" GroupName="ServiceLevel" IsChecked="{Binding ServiceLevelOff}" Margin="0,0,12,0" />
+                                <RadioButton Content="{helpers:Loc main.serviceLevel.low}" GroupName="ServiceLevel" IsChecked="{Binding ServiceLevelLow}" Margin="0,0,12,0" />
+                                <RadioButton Content="{helpers:Loc main.serviceLevel.medium}" GroupName="ServiceLevel" IsChecked="{Binding ServiceLevelMedium}" Margin="0,0,12,0" />
+                                <RadioButton Content="{helpers:Loc main.serviceLevel.high}" GroupName="ServiceLevel" IsChecked="{Binding ServiceLevelHigh}" />
                             </StackPanel>
                             <TextBlock Margin="0,8,0,0" Foreground="#8A3B12" TextWrapping="Wrap"
-                                       Text="High versucht viele nicht geschützte optionale Dienste zu deaktivieren, aber nur mit harter Schutzliste, Abhängigkeitsprüfung und zweiter Bestätigung." />
+                                       Text="{helpers:Loc main.group.services.warning}" />
                         </StackPanel>
                     </GroupBox>
 
-                    <GroupBox Header="Rootkit- und Treiberprüfung">
+                    <GroupBox Header="{helpers:Loc main.group.rootkits}">
                         <StackPanel>
                             <ItemsControl ItemsSource="{Binding RootkitChecks}">
                                 <ItemsControl.ItemTemplate>
@@ -115,9 +123,9 @@
                         </StackPanel>
                     </GroupBox>
 
-                    <GroupBox Header="Backup / Restore">
+                    <GroupBox Header="{helpers:Loc main.group.backup}">
                         <StackPanel>
-                            <TextBlock TextWrapping="Wrap" Text="Vor Änderungen wird ein frisches Backup erstellt. Backup-Manifest und Artefakte werden unter ProgramData gespeichert." />
+                            <TextBlock TextWrapping="Wrap" Text="{helpers:Loc main.group.backup.description}" />
                             <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding LastBackupManifestPath}" />
                         </StackPanel>
                     </GroupBox>
@@ -135,17 +143,17 @@
                 <Border Background="#FFFDFC" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="10" Padding="12">
                     <DockPanel LastChildFill="True">
                         <WrapPanel DockPanel.Dock="Top">
-                            <Button Content="Scan starten" Command="{Binding StartScanCommand}" Background="#16324F" Foreground="White" />
-                            <Button Content="Auswahl übernehmen" Command="{Binding ApplySelectionCommand}" Background="#275D38" Foreground="White" />
-                            <Button Content="Alles auswählen" Command="{Binding SelectAllCommand}" />
-                            <Button Content="Alles abwählen" Command="{Binding SelectNoneCommand}" />
-                            <Button Content="Backup erstellen" Command="{Binding BackupCommand}" />
-                            <Button Content="Wiederherstellen" Command="{Binding RestoreCommand}" />
-                            <Button Content="Bericht exportieren" Command="{Binding ExportReportCommand}" />
-                            <Button Content="Protokoll anzeigen" Command="{Binding ShowLogCommand}" />
-                            <Button Content="Abbrechen" Command="{Binding CancelCommand}" Background="#8C2F39" Foreground="White" />
+                            <Button Content="{helpers:Loc main.button.scan}" Command="{Binding StartScanCommand}" Background="#16324F" Foreground="White" />
+                            <Button Content="{helpers:Loc main.button.apply}" Command="{Binding ApplySelectionCommand}" Background="#275D38" Foreground="White" />
+                            <Button Content="{helpers:Loc main.button.selectAll}" Command="{Binding SelectAllCommand}" />
+                            <Button Content="{helpers:Loc main.button.selectNone}" Command="{Binding SelectNoneCommand}" />
+                            <Button Content="{helpers:Loc main.button.backup}" Command="{Binding BackupCommand}" />
+                            <Button Content="{helpers:Loc main.button.restore}" Command="{Binding RestoreCommand}" />
+                            <Button Content="{helpers:Loc main.button.export}" Command="{Binding ExportReportCommand}" />
+                            <Button Content="{helpers:Loc main.button.log}" Command="{Binding ShowLogCommand}" />
+                            <Button Content="{helpers:Loc main.button.cancel}" Command="{Binding CancelCommand}" Background="#8C2F39" Foreground="White" />
                         </WrapPanel>
-                        <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Text="{Binding ResultCount, StringFormat=Gesamtbefunde: {0}}" FontWeight="SemiBold" />
+                        <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Text="{Binding ResultCountText}" FontWeight="SemiBold" />
                     </DockPanel>
                 </Border>
 
@@ -155,22 +163,22 @@
                               GridLinesVisibility="Horizontal" RowBackground="#FFFDFC" AlternatingRowBackground="#F5F1EA"
                               FrozenColumnCount="3">
                         <DataGrid.Columns>
-                            <DataGridCheckBoxColumn Header="Auswahl" Binding="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70" />
-                            <DataGridTextColumn Header="Kategorie" Binding="{Binding Category}" Width="95" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Mechanismus" Binding="{Binding Mechanism}" Width="170" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="180" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Quelle/Pfad" Binding="{Binding SourcePath}" Width="240" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Befehl/Ziel" Binding="{Binding TargetCommand}" Width="240" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Benutzerkontext" Binding="{Binding UserContext}" Width="130" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Starttyp" Binding="{Binding StartType}" Width="110" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Signaturstatus" Binding="{Binding SignatureStatus}" Width="120" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Herausgeber" Binding="{Binding Publisher}" Width="160" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Hash" Binding="{Binding Sha256}" Width="180" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="120" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Risikowertung" Binding="{Binding RiskScore}" Width="90" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Vorgeschlagene Aktion" Binding="{Binding SuggestedAction}" Width="150" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Erzwingen/Schutz" Binding="{Binding ForceChangeStatus}" Width="260" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Begründung" Binding="{Binding Rationale}" Width="280" IsReadOnly="True" />
+                            <DataGridCheckBoxColumn Header="{helpers:Loc main.grid.select}" Binding="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.category}" Binding="{Binding LocalizedCategory}" Width="95" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.mechanism}" Binding="{Binding LocalizedMechanism}" Width="170" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.name}" Binding="{Binding Name}" Width="180" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.source}" Binding="{Binding SourcePath}" Width="240" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.target}" Binding="{Binding TargetCommand}" Width="240" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.userContext}" Binding="{Binding UserContext}" Width="130" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.startType}" Binding="{Binding LocalizedStartType}" Width="110" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.signature}" Binding="{Binding LocalizedSignatureStatus}" Width="120" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.publisher}" Binding="{Binding Publisher}" Width="160" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.hash}" Binding="{Binding Sha256}" Width="180" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.status}" Binding="{Binding LocalizedStatus}" Width="120" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.risk}" Binding="{Binding RiskScore}" Width="90" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.suggestedAction}" Binding="{Binding LocalizedSuggestedAction}" Width="150" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.forceStatus}" Binding="{Binding LocalizedForceChangeStatus}" Width="260" IsReadOnly="True" />
+                            <DataGridTextColumn Header="{helpers:Loc main.grid.rationale}" Binding="{Binding LocalizedRationale}" Width="280" IsReadOnly="True" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Border>
@@ -180,8 +188,8 @@
                 <Border Grid.Row="3" Margin="0,12,0,0" Background="#FFFDFC" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="10" Padding="10">
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,8">
-                            <TextBlock Text="Live-Protokoll" FontWeight="SemiBold" FontSize="14" />
-                            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding LogLineCount, StringFormat=Einträge: {0}}" />
+                            <TextBlock Text="{helpers:Loc main.log.title}" FontWeight="SemiBold" FontSize="14" />
+                            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding LogLineCountText}" />
                         </DockPanel>
                         <ListBox ItemsSource="{Binding LogLines}" BorderThickness="0" Background="#10243A" Foreground="#EDF6FF" FontFamily="Consolas" ScrollViewer.VerticalScrollBarVisibility="Auto">
                             <ListBox.ItemTemplate>

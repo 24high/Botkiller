@@ -202,14 +202,16 @@ namespace Botkiller.App.Services
                 var serviceHandle = NativeMethods.OpenService(managerHandle, serviceName, NativeMethods.ServiceAllAccess);
                 if (serviceHandle == IntPtr.Zero)
                 {
-                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                    var openError = Marshal.GetLastWin32Error();
+                    throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, "Dienst {0} konnte nicht geöffnet werden: {1}", serviceName, new Win32Exception(openError).Message));
                 }
 
                 try
                 {
                     if (!NativeMethods.ChangeServiceConfig(serviceHandle, NativeMethods.ServiceNoChange, startMode, NativeMethods.ServiceNoChange, null, null, IntPtr.Zero, null, null, null, null))
                     {
-                        throw new Win32Exception(Marshal.GetLastWin32Error());
+                        var changeError = Marshal.GetLastWin32Error();
+                        throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, "Dienst {0} konnte nicht konfiguriert werden: {1}", serviceName, new Win32Exception(changeError).Message));
                     }
 
                     var delayedInfo = new NativeMethods.ServiceDelayedAutoStartInfo

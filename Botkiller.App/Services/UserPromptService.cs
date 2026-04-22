@@ -3,6 +3,7 @@ using Botkiller.App.Views;
 using Microsoft.Win32;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 
 namespace Botkiller.App.Services
@@ -27,6 +28,17 @@ namespace Botkiller.App.Services
         public void ShowError(string title, string message)
         {
             MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        public void ShowCleanupSummary(string title, string summaryMessage, IEnumerable<string> errors)
+        {
+            var dialog = new CleanupSummaryWindow(title, summaryMessage, errors == null ? new List<string>() : errors.Where(entry => !string.IsNullOrWhiteSpace(entry)).ToList());
+            if (Application.Current != null && Application.Current.MainWindow != null && Application.Current.MainWindow != dialog)
+            {
+                dialog.Owner = Application.Current.MainWindow;
+            }
+
+            dialog.ShowDialog();
         }
 
         public bool ReviewPendingChanges(IList<ChangeReviewItem> items, bool dryRunMode)

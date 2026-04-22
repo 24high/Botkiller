@@ -1,8 +1,10 @@
 using Botkiller.App.Models;
+using Botkiller.App.Services;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
+using System.Windows.Data;
 
 namespace Botkiller.App.Views
 {
@@ -11,17 +13,35 @@ namespace Botkiller.App.Views
         public ChangeReviewWindow(IEnumerable<ChangeReviewItem> items, bool dryRunMode)
         {
             InitializeComponent();
-            Items = new ObservableCollection<ChangeReviewItem>((items ?? Enumerable.Empty<ChangeReviewItem>()).ToList());
+            var allItems = (items ?? Enumerable.Empty<ChangeReviewItem>()).ToList();
+            Items = new ObservableCollection<ChangeReviewItem>(allItems);
+            RegularItems = new ObservableCollection<ChangeReviewItem>(allItems.Where(item => item != null && !item.IsNotifyOnly));
+            ScanOnlyItems = new ObservableCollection<ChangeReviewItem>(allItems.Where(item => item != null && item.IsNotifyOnly));
+            var localization = LocalizationService.Instance;
             DryRunHint = dryRunMode
-                ? "Dry-Run ist aktiv. Es wird weiterhin ein frisches Backup erfasst, aber es werden keine Änderungen geschrieben."
-                : "Vor allen freigegebenen Änderungen wird ein frisches Backup erzeugt. Danach werden nur die in diesem Dialog bestätigten Einträge angewendet.";
+                ? localization["review.dryRun.enabled"]
+                : localization["review.dryRun.disabled"];
 
             DataContext = this;
         }
 
         public ObservableCollection<ChangeReviewItem> Items { get; private set; }
 
+        public ObservableCollection<ChangeReviewItem> RegularItems { get; private set; }
+
+        public ObservableCollection<ChangeReviewItem> ScanOnlyItems { get; private set; }
+
         public string DryRunHint { get; private set; }
+
+        public bool HasRegularItems
+        {
+            get { return RegularItems.Any(); }
+        }
+
+        public bool HasScanOnlyItems
+        {
+            get { return ScanOnlyItems.Any(); }
+        }
 
         private void ApplyClick(object sender, RoutedEventArgs e)
         {
@@ -31,6 +51,27 @@ namespace Botkiller.App.Views
         private void CancelClick(object sender, RoutedEventArgs e)
         {
             DialogResult = false;
+        }
+    }
+
+    public sealed class BooleanToVisibilityConverter : IValueConverter
+    {
+        public static readonly BooleanToVisibilityConverter Instance = new BooleanToVisibilityConverter();
+
+        public object Convert(object value, System.Type targetType, object parameter, System.Globalization.CultureInfo culture)
+        {
+            var isVisible = value is bool booleanValue && booleanValue;
+            if (string.Equals(parameter as string, "Invert", System.StringComparison.OrdinalIgnoreCase))
+            {
+                isVisible = !isVisible;
+            }
+
+            return isVisible ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        public object ConvertBack(object value, System.Type targetType, object parameter, System.Globalization.CultureInfo culture)
+        {
+            return value is Visibility visibility && visibility == Visibility.Visible;
         }
     }
 }

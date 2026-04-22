@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization.Json;
@@ -24,15 +25,18 @@ namespace Botkiller.App.ViewModels
         private readonly RootkitScanner rootkitScanner;
         private readonly UserPromptService userPromptService;
         private readonly LogService logService;
+        private readonly LocalizationService localizationService;
 
         private CancellationTokenSource cancellationTokenSource;
-        private string title = "Botkiller";
+        private string title;
         private string statusMessage;
+        private string statusMessageKey;
+        private object[] statusMessageArguments;
         private int progressValue;
         private bool isBusy;
         private bool dryRunMode = true;
         private string lastBackupManifestPath;
-        private ServiceTuningLevel selectedServiceLevel = ServiceTuningLevel.Low;
+        private ServiceTuningLevel selectedServiceLevel = ServiceTuningLevel.Medium;
 
         private readonly AsyncRelayCommand startScanCommand;
         private readonly AsyncRelayCommand applySelectionCommand;
@@ -62,6 +66,8 @@ namespace Botkiller.App.ViewModels
             this.rootkitScanner = rootkitScanner;
             this.userPromptService = userPromptService;
             this.logService = logService;
+            localizationService = LocalizationService.Instance;
+            localizationService.LanguageChanged += LocalizationServiceOnLanguageChanged;
 
             AutorunMechanisms = new ObservableCollection<MechanismOption>(CreateMechanisms());
             RootkitChecks = new ObservableCollection<CheckOption>(CreateRootkitChecks());
@@ -79,7 +85,8 @@ namespace Botkiller.App.ViewModels
             cancelCommand = new RelayCommand(_ => CancelCurrentOperation(), _ => IsBusy);
             showLogCommand = new RelayCommand(_ => userPromptService.OpenWithShell(logService.CurrentLogFilePath), _ => File.Exists(logService.CurrentLogFilePath));
 
-            statusMessage = "Bereit. Standardmodus ist Dry-Run mit Vorschau und Backup.";
+            ApplyLocalization();
+            SetLocalizedStatus("status.ready");
         }
 
         public string Title
@@ -176,6 +183,11 @@ namespace Botkiller.App.ViewModels
             get { return Results.Count; }
         }
 
+        public string ResultCountText
+        {
+            get { return localizationService.Format("main.resultCount", ResultCount); }
+        }
+
         public int SelectedResultCount
         {
             get { return Results.Count(item => item.IsSelected); }
@@ -184,6 +196,11 @@ namespace Botkiller.App.ViewModels
         public int LogLineCount
         {
             get { return LogLines.Count; }
+        }
+
+        public string LogLineCountText
+        {
+            get { return localizationService.Format("main.logCount", LogLineCount); }
         }
 
         public ICommand StartScanCommand
@@ -252,10 +269,10 @@ namespace Botkiller.App.ViewModels
                     AddResult(item);
                 }
 
-                StatusMessage = string.Format("Scan abgeschlossen. {0} Befunde, davon {1} ausgewählt.", ResultCount, SelectedResultCount);
+                SetLocalizedStatus("status.scanCompleted", ResultCount, SelectedResultCount);
                 ProgressValue = 100;
                 logService.Info(string.Format("Scan abgeschlossen mit {0} Befunden.", ResultCount));
-            }, "Scan fehlgeschlagen").ConfigureAwait(true);
+            }, "error.scanFailed").ConfigureAwait(true);
         }
 
         private async Task CreateBackupAsync()
@@ -265,16 +282,30 @@ namespace Botkiller.App.ViewModels
                 var selection = GetSelectedSafeItems();
                 if (!selection.Autoruns.Any() && !selection.Services.Any())
                 {
-                    userPromptService.ShowWarning("Keine Auswahl", "Für das Backup sind keine sicher anwendbaren Befunde ausgewählt.");
+                    userPromptService.ShowWarning(localizationService["dialog.noSelection.title"], localizationService["dialog.backup.noSelection"]);
                     return;
                 }
 
                 var manifest = await Task.Run(() => backupManager.CaptureSnapshot(selection.Autoruns, selection.Services, DryRunMode, CreateProgressHandler(), token), token).ConfigureAwait(true);
                 LastBackupManifestPath = Path.Combine(manifest.BackupDirectory, "backup-manifest.json");
-                StatusMessage = "Backup erstellt: " + LastBackupManifestPath;
+                SetLocalizedStatus("status.backupCreated", LastBackupManifestPath);
                 logService.Info("Backup erstellt: " + LastBackupManifestPath);
-                userPromptService.ShowInfo("Backup erstellt", "Backup-Manifest gespeichert unter:\n" + LastBackupManifestPath);
-            }, "Backup fehlgeschlagen").ConfigureAwait(true);
+
+                var backupMessage = localizationService.Format("dialog.backup.savedAt", LastBackupManifestPath);
+                if (!string.IsNullOrWhiteSpace(manifest.RestorePointResult))
+                {
+                    backupMessage += "\n\n" + localizationService.TranslateValue(manifest.RestorePointResult);
+                }
+
+                if (IsRestorePointCreated(manifest.RestorePointResult))
+                {
+                    userPromptService.ShowInfo(localizationService["dialog.backup.createdTitle"], backupMessage);
+                }
+                else
+                {
+                    userPromptService.ShowWarning(localizationService["dialog.backup.createdWithoutRestorePointTitle"], backupMessage);
+                }
+            }, "error.backupFailed").ConfigureAwait(true);
         }
 
         private async Task ApplySelectionAsync()
@@ -282,7 +313,7 @@ namespace Botkiller.App.ViewModels
             var reviewItems = BuildChangeReviewItems();
             if (!reviewItems.Any())
             {
-                userPromptService.ShowWarning("Keine Auswahl", "Es sind keine Autorun- oder Dienstbefunde für den Änderungsdialog ausgewählt.");
+                userPromptService.ShowWarning(localizationService["dialog.noSelection.title"], localizationService["dialog.review.noSelection"]);
                 return;
             }
 
@@ -296,13 +327,13 @@ namespace Botkiller.App.ViewModels
 
             if (!plan.HasChanges)
             {
-                userPromptService.ShowWarning("Keine freigegebenen Änderungen", "Es wurden keine automatisch anwendbaren oder explizit erzwungenen Änderungen freigegeben. Notify-only Befunde benötigen den Force-Haken; geschützte Windows-Komponenten bleiben blockiert.");
+                userPromptService.ShowWarning(localizationService["dialog.review.noChangesTitle"], localizationService["dialog.review.noChanges"]);
                 return;
             }
 
             if (plan.HasForcedChanges && !DryRunMode)
             {
-                if (!userPromptService.Confirm("Erzwungene Änderung bestätigen", "Erzwungene Änderungen an notify-only Elementen können Windows beschädigen, unbootbar machen oder die Installation zerstören. Auch mit Backup erfolgt das auf eigenes Risiko. Wirklich fortfahren?", MessageBoxImage.Warning))
+                if (!userPromptService.Confirm(localizationService["dialog.forceConfirm.title"], localizationService["dialog.forceConfirm.message"], MessageBoxImage.Warning))
                 {
                     return;
                 }
@@ -310,7 +341,7 @@ namespace Botkiller.App.ViewModels
 
             if (SelectedServiceLevel == ServiceTuningLevel.High && plan.Services.Any())
             {
-                if (!userPromptService.Confirm("High-Risk-Bestätigung", "High kann viele optionale Dienste deaktivieren. Es wird weiterhin eine harte Schutzliste genutzt, aber Fehlklassifikationen sind möglich. Wirklich fortfahren?", MessageBoxImage.Warning))
+                if (!userPromptService.Confirm(localizationService["dialog.highRisk.title"], localizationService["dialog.highRisk.message"], MessageBoxImage.Warning))
                 {
                     return;
                 }
@@ -319,6 +350,7 @@ namespace Botkiller.App.ViewModels
             await ExecuteBusyOperationAsync(async token =>
             {
                 var progress = CreateProgressHandler();
+                var cleanupErrors = new List<string>();
                 if (plan.HasForcedChanges)
                 {
                     logService.Warn(string.Format("Erzwungene Änderungen freigegeben: {0} Autorun(s), {1} Dienst(e).", plan.ForcedAutoruns.Count, plan.ForcedServices.Count));
@@ -326,23 +358,55 @@ namespace Botkiller.App.ViewModels
 
                 var manifest = await Task.Run(() => backupManager.CaptureSnapshot(plan.Autoruns, plan.Services, DryRunMode, progress, token), token).ConfigureAwait(true);
                 LastBackupManifestPath = Path.Combine(manifest.BackupDirectory, "backup-manifest.json");
-                await autorunRemover.ApplyAsync(plan.Autoruns, plan.ForcedAutoruns, manifest, DryRunMode, progress, token).ConfigureAwait(true);
-                await ApplyServiceChangesAsync(plan.Services, plan.ForcedServices, progress, token).ConfigureAwait(true);
 
-                StatusMessage = DryRunMode ? "Dry-Run abgeschlossen. Keine Änderungen geschrieben." : "Änderungen angewendet. Wiederherstellung über das Backup-Manifest möglich.";
-                logService.Info(StatusMessage);
-            }, "Änderungen konnten nicht angewendet werden").ConfigureAwait(true);
+                if (!DryRunMode && !IsRestorePointCreated(manifest.RestorePointResult))
+                {
+                    var warningMessage = localizationService.Format("dialog.backup.savedAt", LastBackupManifestPath) + "\n\n" + localizationService.TranslateValue(manifest.RestorePointResult) + "\n\n" + localizationService["dialog.restorePointMissing.continueQuestion"];
+                    if (!userPromptService.Confirm(localizationService["dialog.restorePointMissing.title"], warningMessage, MessageBoxImage.Warning))
+                    {
+                        SetLocalizedStatus("status.restorePointMissingCanceled");
+                        logService.Warn(StatusMessage + " " + manifest.RestorePointResult);
+                        return;
+                    }
+                }
+
+                await autorunRemover.ApplyAsync(plan.Autoruns, plan.ForcedAutoruns, manifest, DryRunMode, progress, cleanupErrors, token).ConfigureAwait(true);
+                await ApplyServiceChangesAsync(plan.Services, plan.ForcedServices, cleanupErrors, progress, token).ConfigureAwait(true);
+
+                if (cleanupErrors.Any())
+                {
+                    SetLocalizedStatus(DryRunMode ? "status.dryRunCompletedWithErrors" : "status.cleanupCompletedWithErrors", cleanupErrors.Count);
+                    logService.Warn(StatusMessage);
+                }
+                else
+                {
+                    SetLocalizedStatus(DryRunMode ? "status.dryRunCompleted" : "status.applyCompleted");
+                    logService.Info(StatusMessage);
+                }
+
+                if (!DryRunMode)
+                {
+                    if (cleanupErrors.Any())
+                    {
+                        userPromptService.ShowCleanupSummary(localizationService["cleanupSummary.windowTitle"], BuildCleanupCompletionMessage(), cleanupErrors.Select(localizationService.TranslateValue).ToList());
+                    }
+                    else
+                    {
+                        userPromptService.ShowInfo(localizationService["dialog.cleanup.completedTitle"], BuildCleanupCompletionMessage());
+                    }
+                }
+            }, "error.applyFailed").ConfigureAwait(true);
         }
 
         private async Task RestoreAsync()
         {
-            var path = userPromptService.ShowOpenDialog("Backup-Manifest auswählen", "Botkiller Backup (*.json)|*.json|Alle Dateien (*.*)|*.*");
+            var path = userPromptService.ShowOpenDialog(localizationService["dialog.restore.openTitle"], localizationService["dialog.restore.openFilter"]);
             if (string.IsNullOrWhiteSpace(path))
             {
                 return;
             }
 
-            if (!userPromptService.Confirm("Wiederherstellen", "Die im Manifest beschriebenen Zustände werden wiederhergestellt. Fortfahren?", MessageBoxImage.Warning))
+            if (!userPromptService.Confirm(localizationService["dialog.restore.confirmTitle"], localizationService["dialog.restore.confirmMessage"], MessageBoxImage.Warning))
             {
                 return;
             }
@@ -351,14 +415,14 @@ namespace Botkiller.App.ViewModels
             {
                 await Task.Run(() => backupManager.RestoreFromManifest(path, CreateProgressHandler(), token), token).ConfigureAwait(true);
                 LastBackupManifestPath = path;
-                StatusMessage = "Wiederherstellung abgeschlossen.";
+                SetLocalizedStatus("status.restoreCompleted");
                 logService.Info("Wiederherstellung abgeschlossen aus " + path);
-            }, "Wiederherstellung fehlgeschlagen").ConfigureAwait(true);
+            }, "error.restoreFailed").ConfigureAwait(true);
         }
 
         private async Task ExportReportAsync()
         {
-            var path = userPromptService.ShowSaveDialog("Bericht exportieren", "JSON (*.json)|*.json", "Botkiller-Report-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json");
+            var path = userPromptService.ShowSaveDialog(localizationService["dialog.export.title"], localizationService["dialog.export.filter"], localizationService["dialog.export.filePrefix"] + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json");
             if (string.IsNullOrWhiteSpace(path))
             {
                 return;
@@ -375,12 +439,12 @@ namespace Botkiller.App.ViewModels
                     }
                 }).ConfigureAwait(true);
 
-                StatusMessage = "Bericht exportiert: " + path;
+                SetLocalizedStatus("status.reportExported", path);
                 logService.Info("Bericht exportiert: " + path);
-            }, "Berichtsexport fehlgeschlagen").ConfigureAwait(true);
+            }, "error.exportFailed").ConfigureAwait(true);
         }
 
-        private async Task ApplyServiceChangesAsync(IEnumerable<ServiceScanResult> services, ISet<ServiceScanResult> forcedServices, IProgress<ScanProgressInfo> progress, CancellationToken token)
+        private async Task ApplyServiceChangesAsync(IEnumerable<ServiceScanResult> services, ISet<ServiceScanResult> forcedServices, ICollection<string> cleanupErrors, IProgress<ScanProgressInfo> progress, CancellationToken token)
         {
             var selectedServices = services == null ? new List<ServiceScanResult>() : services.ToList();
             var forceSet = forcedServices ?? new HashSet<ServiceScanResult>();
@@ -414,8 +478,18 @@ namespace Botkiller.App.ViewModels
                         continue;
                     }
 
-                    serviceControllerFacade.DisableService(service.ServiceName);
-                    service.Status = isForced ? "Erzwungen deaktiviert" : "Deaktiviert";
+                    try
+                    {
+                        serviceControllerFacade.DisableService(service.ServiceName);
+                        service.Status = isForced ? "Erzwungen deaktiviert" : "Deaktiviert";
+                    }
+                    catch (Exception ex)
+                    {
+                        var errorMessage = BuildCleanupErrorMessage(service, ex);
+                        service.Status = "Fehler: " + ex.Message;
+                        cleanupErrors?.Add(errorMessage);
+                        logService.Warn(errorMessage);
+                    }
                 }
             }, token).ConfigureAwait(true);
         }
@@ -443,10 +517,10 @@ namespace Botkiller.App.ViewModels
         private void CancelCurrentOperation()
         {
             cancellationTokenSource?.Cancel();
-            StatusMessage = "Abbruch angefordert...";
+            SetLocalizedStatus("status.cancelRequested");
         }
 
-        private async Task ExecuteBusyOperationAsync(Func<CancellationToken, Task> operation, string errorTitle)
+        private async Task ExecuteBusyOperationAsync(Func<CancellationToken, Task> operation, string errorTitleKey)
         {
             if (IsBusy)
             {
@@ -462,11 +536,12 @@ namespace Botkiller.App.ViewModels
             }
             catch (OperationCanceledException)
             {
-                StatusMessage = "Vorgang abgebrochen.";
+                SetLocalizedStatus("status.operationCanceled");
                 logService.Warn(StatusMessage);
             }
             catch (Exception ex)
             {
+                var errorTitle = localizationService[errorTitleKey];
                 logService.Error(errorTitle, ex);
                 StatusMessage = errorTitle + ": " + ex.Message;
                 userPromptService.ShowError(errorTitle, ex.Message);
@@ -489,7 +564,11 @@ namespace Botkiller.App.ViewModels
                 }
 
                 ProgressValue = info.Percent;
-                StatusMessage = string.IsNullOrWhiteSpace(info.Message) ? info.Stage : info.Stage + ": " + info.Message;
+                statusMessageKey = null;
+                statusMessageArguments = null;
+                var stage = localizationService.TranslateValue(info.Stage);
+                var message = localizationService.TranslateValue(info.Message);
+                StatusMessage = string.IsNullOrWhiteSpace(message) ? stage : stage + ": " + message;
             });
         }
 
@@ -504,8 +583,33 @@ namespace Botkiller.App.ViewModels
             item.PropertyChanged += ResultOnPropertyChanged;
             Results.Add(item);
             OnPropertyChanged(nameof(ResultCount));
+            OnPropertyChanged(nameof(ResultCountText));
             OnPropertyChanged(nameof(SelectedResultCount));
             UpdateCommandStates();
+        }
+
+        private static bool IsRestorePointCreated(string restorePointResult)
+        {
+            return !string.IsNullOrWhiteSpace(restorePointResult) && restorePointResult.StartsWith("Systemwiederherstellungspunkt erstellt", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private string BuildCleanupCompletionMessage()
+        {
+            return localizationService["dialog.cleanup.completedMessage"];
+        }
+
+        private static string BuildCleanupErrorMessage(ScanResultItemBase item, Exception ex)
+        {
+            var localization = LocalizationService.Instance;
+            var entryType = item is ServiceScanResult ? localization["cleanup.error.service"] : localization["cleanup.error.entry"];
+            var itemName = item == null || string.IsNullOrWhiteSpace(item.Name)
+                ? item == null ? localization["cleanup.error.unknownEntry"] : item.TargetCommand ?? item.SourcePath ?? localization["cleanup.error.unknownEntry"]
+                : item.Name;
+            var mechanism = item == null || string.IsNullOrWhiteSpace(item.Mechanism)
+                ? string.Empty
+                : " [" + item.Mechanism + "]";
+
+            return localization.Format("cleanup.error.message", entryType, itemName, mechanism, ex.Message);
         }
 
         private void ResetResults()
@@ -517,6 +621,7 @@ namespace Botkiller.App.ViewModels
 
             Results.Clear();
             OnPropertyChanged(nameof(ResultCount));
+            OnPropertyChanged(nameof(ResultCountText));
             OnPropertyChanged(nameof(SelectedResultCount));
             UpdateCommandStates();
         }
@@ -670,66 +775,67 @@ namespace Botkiller.App.ViewModels
             }
 
             OnPropertyChanged(nameof(LogLineCount));
+            OnPropertyChanged(nameof(LogLineCountText));
         }
 
         private static IEnumerable<MechanismOption> CreateMechanisms()
         {
             return new[]
             {
-                new MechanismOption { Key = "startupFolderCurrentUser", DisplayName = "Startup-Ordner aktueller Benutzer", Description = "Dateien und Verknüpfungen im benutzerspezifischen Startup-Ordner.", IsSelected = true },
-                new MechanismOption { Key = "startupFolderAllUsers", DisplayName = "Startup-Ordner alle Benutzer", Description = "Dateien und Verknüpfungen im gemeinsamen Startup-Ordner.", IsSelected = true },
-                new MechanismOption { Key = "registryRun", DisplayName = "Registry Run", Description = "64-Bit bzw. Standard-Run-Keys in HKCU/HKLM.", IsSelected = true },
-                new MechanismOption { Key = "registryRunOnce", DisplayName = "Registry RunOnce", Description = "64-Bit bzw. Standard-RunOnce-Keys in HKCU/HKLM.", IsSelected = true },
-                new MechanismOption { Key = "wow6432Run", DisplayName = "WOW6432 Run", Description = "32-Bit-Run-Keys in HKCU/HKLM.", IsSelected = true },
-                new MechanismOption { Key = "wow6432RunOnce", DisplayName = "WOW6432 RunOnce", Description = "32-Bit-RunOnce-Keys in HKCU/HKLM.", IsSelected = true },
-                new MechanismOption { Key = "policiesExplorerRun", DisplayName = "Policies Explorer Run", Description = "Run-Policies unter Explorer.", IsSelected = true },
-                new MechanismOption { Key = "commandProcessorAutoRun", DisplayName = "Command Processor AutoRun", Description = "AutoRun-Hooks für cmd.exe in Benutzer- und Systemkontexten.", IsSelected = true },
-                new MechanismOption { Key = "runOnceEx", DisplayName = "RunOnceEx", Description = "Verschachtelte RunOnceEx-Unterzweige inklusive zusätzlicher Benutzerhives.", IsSelected = true },
-                new MechanismOption { Key = "terminalServerInstallRun", DisplayName = "Terminal Server Install Run", Description = "Install-Mode-Run-Werte für Terminal-Server-/RDS-Kontexte.", IsSelected = true },
-                new MechanismOption { Key = "terminalServerInstallRunOnce", DisplayName = "Terminal Server Install RunOnce", Description = "Install-Mode-RunOnce-Werte für Terminal-Server-/RDS-Kontexte.", IsSelected = true },
-                new MechanismOption { Key = "startupApproved", DisplayName = "StartupApproved", Description = "Explorer-Statuswerte für Startup-Elemente.", IsSelected = true },
-                new MechanismOption { Key = "scheduledTasks", DisplayName = "Geplante Aufgaben", Description = "Alle geplanten Aufgaben inklusive versteckter Tasks.", IsSelected = true },
-                new MechanismOption { Key = "scheduledTasksLogon", DisplayName = "Tasks mit Logon-Trigger", Description = "Geplante Aufgaben, die bei Anmeldung laufen.", IsSelected = true },
-                new MechanismOption { Key = "scheduledTasksBoot", DisplayName = "Tasks mit Boot-/Startup-Trigger", Description = "Geplante Aufgaben mit Boot- oder Startup-Trigger.", IsSelected = true },
-                new MechanismOption { Key = "winlogonShell", DisplayName = "Winlogon Shell", Description = "Abweichungen vom erwarteten Shell-Wert.", IsSelected = true },
-                new MechanismOption { Key = "winlogonUserinit", DisplayName = "Winlogon Userinit", Description = "Abweichungen vom erwarteten Userinit-Wert.", IsSelected = true },
-                new MechanismOption { Key = "winlogonNotify", DisplayName = "Winlogon Notify", Description = "Winlogon-Notify-Unterzweige.", IsSelected = true },
-                new MechanismOption { Key = "appInitDlls", DisplayName = "AppInit DLLs", Description = "Globale DLL-Injektion über AppInit_DLLs.", IsSelected = true },
-                new MechanismOption { Key = "appCertDlls", DisplayName = "AppCert DLLs", Description = "Session-Manager AppCertDlls für Prozessstart-Hooks, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "ifeoDebugger", DisplayName = "IFEO Debugger", Description = "Debugger-Hijacks unter Image File Execution Options.", IsSelected = true },
-                new MechanismOption { Key = "silentProcessExit", DisplayName = "SilentProcessExit", Description = "MonitorProcess-Einträge unter SilentProcessExit.", IsSelected = true },
-                new MechanismOption { Key = "wmiPermanentEvents", DisplayName = "WMI Permanent Events", Description = "Permanente WMI-Event-Subscriptions und Consumer.", IsSelected = true },
-                new MechanismOption { Key = "activeSetup", DisplayName = "Active Setup", Description = "StubPath-basierte Einträge für neue Benutzer.", IsSelected = true },
-                new MechanismOption { Key = "bootExecute", DisplayName = "BootExecute", Description = "Session-Manager-BootExecute-Einträge.", IsSelected = true },
-                new MechanismOption { Key = "previewHandlers", DisplayName = "Preview Handlers", Description = "COM-basierte Vorschau-Handler aus der PreviewHandlers-Registrierung, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "namespaceExtensions", DisplayName = "Namespace Extensions", Description = "Explorer-NameSpace-Erweiterungen für Desktop, Dieser PC und Systembereiche, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "explorerVerbHandlers", DisplayName = "Explorer Verb Handlers", Description = "COM-basierte DelegateExecute-/ExplorerCommandHandler-Werte unter Shell-Verben inklusive CommandStore und ExtendedSubCommandsKey, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "browserHelperObjects", DisplayName = "Browser Helper Objects", Description = "IE/Explorer-Browser-Helper-Objects als COM-Unterzweige, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "shellExtensionsApproved", DisplayName = "Shell Extensions Approved", Description = "Freigegebene Shell-Erweiterungen aus dem Approved-Zweig, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "explorerBars", DisplayName = "Explorer Bars", Description = "COM-basierte Explorer Bars / Band Objects, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "contextMenuHandlers", DisplayName = "Context Menu Handlers", Description = "Explorer-Kontextmenü-Handler aus Klassenregistrierungen, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "iconOverlayHandlers", DisplayName = "Icon Overlay Handlers", Description = "Explorer-ShellIconOverlayIdentifiers als COM-Handler, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "copyHookHandlers", DisplayName = "Copy Hook Handlers", Description = "Explorer-CopyHook-Handler für Kopier- und Verschiebevorgänge, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "propertySheetHandlers", DisplayName = "Property Sheet Handlers", Description = "Explorer-Eigenschaftsblatt-Handler aus Klassenregistrierungen, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "dragDropHandlers", DisplayName = "DragDrop Handlers", Description = "Explorer-DragDrop-Handler aus Klassenregistrierungen, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "columnHandlers", DisplayName = "Column Handlers", Description = "Explorer-Spalten-Handler aus Klassenregistrierungen, nur Bericht.", IsSelected = true },
-                new MechanismOption { Key = "shellExecuteHooks", DisplayName = "ShellExecuteHooks", Description = "Explorer-ShellExecuteHooks.", IsSelected = true },
-                new MechanismOption { Key = "sharedTaskScheduler", DisplayName = "SharedTaskScheduler", Description = "SharedTaskScheduler-CLSID-Hooks.", IsSelected = true },
-                new MechanismOption { Key = "ssodl", DisplayName = "Shell Service Object Delay Load", Description = "SSODL-Registrierungen.", IsSelected = true },
-                new MechanismOption { Key = "logonScripts", DisplayName = "Logon-Skripte", Description = "Gruppenrichtlinien-Logon-Skripte.", IsSelected = true },
-                new MechanismOption { Key = "gpScripts", DisplayName = "Startup-/GP-Skripte", Description = "Gruppenrichtlinien-Startup-Skripte.", IsSelected = true },
-                new MechanismOption { Key = "userinitMprLogonScript", DisplayName = "UserInitMprLogonScript", Description = "Benutzerdefinierte MPR-Logon-Skripte.", IsSelected = true },
-                new MechanismOption { Key = "appxStartupTasks", DisplayName = "AppX/UWP Startup Tasks", Description = "StartupTask-Status für AppX/MSIX-Aufgaben.", IsSelected = true },
-                new MechanismOption { Key = "lsaAuthenticationPackages", DisplayName = "LSA Authentication Packages", Description = "LSA-Authentifizierungspakete.", IsSelected = true },
-                new MechanismOption { Key = "lsaSecuritySupportProviders", DisplayName = "Security Support Providers", Description = "LSA Security Packages und OSConfig-Pakete.", IsSelected = true },
-                new MechanismOption { Key = "lsaNotificationPackages", DisplayName = "Notification Packages", Description = "LSA Notification Packages.", IsSelected = true },
-                new MechanismOption { Key = "printMonitors", DisplayName = "Print Monitors", Description = "Druckmonitor-Registrierungen.", IsSelected = true },
-                new MechanismOption { Key = "portMonitors", DisplayName = "Port Monitors", Description = "Portmonitor-Registrierungen im Print-Branch.", IsSelected = true },
-                new MechanismOption { Key = "networkProviders", DisplayName = "Network Providers", Description = "Netzwerk-Provider-Reihenfolge und ProviderPath.", IsSelected = true },
-                new MechanismOption { Key = "winsockProviders", DisplayName = "Winsock Provider", Description = "Winsock-Kataloge und Namespace-Provider.", IsSelected = true },
-                new MechanismOption { Key = "legacyRunServices", DisplayName = "Legacy RunServices", Description = "Alte RunServices-Schlüssel.", IsSelected = true },
-                new MechanismOption { Key = "legacyRunServicesOnce", DisplayName = "Legacy RunServicesOnce", Description = "Alte RunServicesOnce-Schlüssel.", IsSelected = true },
-                new MechanismOption { Key = "legacyWindowsLoadKeys", DisplayName = "Legacy Windows Load Keys", Description = "Historische Windows\\Load- und Run-Werte.", IsSelected = true }
+                CreateMechanism("startupFolderCurrentUser"),
+                CreateMechanism("startupFolderAllUsers"),
+                CreateMechanism("registryRun"),
+                CreateMechanism("registryRunOnce"),
+                CreateMechanism("wow6432Run"),
+                CreateMechanism("wow6432RunOnce"),
+                CreateMechanism("policiesExplorerRun"),
+                CreateMechanism("commandProcessorAutoRun"),
+                CreateMechanism("runOnceEx"),
+                CreateMechanism("terminalServerInstallRun"),
+                CreateMechanism("terminalServerInstallRunOnce"),
+                CreateMechanism("startupApproved"),
+                CreateMechanism("scheduledTasks"),
+                CreateMechanism("scheduledTasksLogon"),
+                CreateMechanism("scheduledTasksBoot"),
+                CreateMechanism("winlogonShell"),
+                CreateMechanism("winlogonUserinit"),
+                CreateMechanism("winlogonNotify"),
+                CreateMechanism("appInitDlls"),
+                CreateMechanism("appCertDlls"),
+                CreateMechanism("ifeoDebugger"),
+                CreateMechanism("silentProcessExit"),
+                CreateMechanism("wmiPermanentEvents"),
+                CreateMechanism("activeSetup"),
+                CreateMechanism("bootExecute"),
+                CreateMechanism("previewHandlers"),
+                CreateMechanism("namespaceExtensions"),
+                CreateMechanism("explorerVerbHandlers"),
+                CreateMechanism("browserHelperObjects"),
+                CreateMechanism("shellExtensionsApproved"),
+                CreateMechanism("explorerBars"),
+                CreateMechanism("contextMenuHandlers"),
+                CreateMechanism("iconOverlayHandlers"),
+                CreateMechanism("copyHookHandlers"),
+                CreateMechanism("propertySheetHandlers"),
+                CreateMechanism("dragDropHandlers"),
+                CreateMechanism("columnHandlers"),
+                CreateMechanism("shellExecuteHooks"),
+                CreateMechanism("sharedTaskScheduler"),
+                CreateMechanism("ssodl"),
+                CreateMechanism("logonScripts"),
+                CreateMechanism("gpScripts"),
+                CreateMechanism("userinitMprLogonScript"),
+                CreateMechanism("appxStartupTasks"),
+                CreateMechanism("lsaAuthenticationPackages"),
+                CreateMechanism("lsaSecuritySupportProviders"),
+                CreateMechanism("lsaNotificationPackages"),
+                CreateMechanism("printMonitors"),
+                CreateMechanism("portMonitors"),
+                CreateMechanism("networkProviders"),
+                CreateMechanism("winsockProviders"),
+                CreateMechanism("legacyRunServices"),
+                CreateMechanism("legacyRunServicesOnce"),
+                CreateMechanism("legacyWindowsLoadKeys")
             };
         }
 
@@ -737,14 +843,84 @@ namespace Botkiller.App.ViewModels
         {
             return new[]
             {
-                new CheckOption { Key = "drivers", DisplayName = "Geladene Treiber und Treiberdienste", Description = "Korrelation zwischen Registry, SCM, WMI und geladenen Modulen.", IsSelected = true },
-                new CheckOption { Key = "signatures", DisplayName = "Signaturprüfung", Description = "WinVerifyTrust-basierte Signaturprüfung für Treiberdateien.", IsSelected = true },
-                new CheckOption { Key = "peHeaders", DisplayName = "PE-Header und Abschnittsanomalien", Description = "PE-Struktur und auffällige Abschnittsflags.", IsSelected = true },
-                new CheckOption { Key = "minifilters", DisplayName = "Minifilter- und Filterkonfiguration", Description = "Minifilter-Instanzen und Altitudes.", IsSelected = true },
-                new CheckOption { Key = "correlation", DisplayName = "Quervergleich mit Tasks und Services", Description = "Verwaiste Task-Dateien und Korrelationen.", IsSelected = true },
-                new CheckOption { Key = "bootIndicators", DisplayName = "Boot- und Code-Integrity-Indikatoren", Description = "SystemStartOptions und CI-Konfigurationen lesend prüfen.", IsSelected = true },
-                new CheckOption { Key = "eventLogs", DisplayName = "Relevante Event Logs", Description = "Code Integrity, System und Defender-Ereignisse lesen.", IsSelected = true },
-                new CheckOption { Key = "wmiConsistency", DisplayName = "WMI-Konsistenz", Description = "Orphan-Bindings und permanente WMI-Objekte plausibilisieren.", IsSelected = true }
+                CreateRootkitCheck("drivers"),
+                CreateRootkitCheck("signatures"),
+                CreateRootkitCheck("peHeaders"),
+                CreateRootkitCheck("minifilters"),
+                CreateRootkitCheck("correlation"),
+                CreateRootkitCheck("bootIndicators"),
+                CreateRootkitCheck("eventLogs"),
+                CreateRootkitCheck("wmiConsistency")
+            };
+        }
+
+        private void LocalizationServiceOnLanguageChanged(object sender, EventArgs e)
+        {
+            ApplyLocalization();
+            RefreshLocalizedResults();
+            if (!string.IsNullOrWhiteSpace(statusMessageKey))
+            {
+                SetLocalizedStatus(statusMessageKey, statusMessageArguments);
+            }
+        }
+
+        private void ApplyLocalization()
+        {
+            Title = localizationService["app.title"];
+
+            foreach (var mechanism in AutorunMechanisms)
+            {
+                mechanism.DisplayName = localizationService[mechanism.DisplayNameKey];
+                mechanism.Description = localizationService[mechanism.DescriptionKey];
+            }
+
+            foreach (var check in RootkitChecks)
+            {
+                check.DisplayName = localizationService[check.DisplayNameKey];
+                check.Description = localizationService[check.DescriptionKey];
+            }
+
+            OnPropertyChanged(nameof(ResultCountText));
+            OnPropertyChanged(nameof(LogLineCountText));
+        }
+
+        private void RefreshLocalizedResults()
+        {
+            foreach (var item in Results)
+            {
+                item.ForceChangeStatus = ForcedChangePolicy.DescribeForceChangeStatus(item);
+                item.RefreshLocalization();
+            }
+        }
+
+        private void SetLocalizedStatus(string key, params object[] arguments)
+        {
+            statusMessageKey = key;
+            statusMessageArguments = arguments == null ? null : arguments.ToArray();
+            StatusMessage = arguments == null || arguments.Length == 0
+                ? localizationService[key]
+                : string.Format(CultureInfo.CurrentCulture, localizationService[key], arguments);
+        }
+
+        private static MechanismOption CreateMechanism(string key)
+        {
+            return new MechanismOption
+            {
+                Key = key,
+                DisplayNameKey = "mechanism." + key + ".name",
+                DescriptionKey = "mechanism." + key + ".description",
+                IsSelected = true
+            };
+        }
+
+        private static CheckOption CreateRootkitCheck(string key)
+        {
+            return new CheckOption
+            {
+                Key = key,
+                DisplayNameKey = "rootkit." + key + ".name",
+                DescriptionKey = "rootkit." + key + ".description",
+                IsSelected = true
             };
         }
     }

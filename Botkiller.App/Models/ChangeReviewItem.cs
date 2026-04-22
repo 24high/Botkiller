@@ -1,4 +1,5 @@
 using Botkiller.App.Helpers;
+using Botkiller.App.Services;
 
 namespace Botkiller.App.Models
 {
@@ -64,12 +65,12 @@ namespace Botkiller.App.Models
 
         public string Category
         {
-            get { return SourceItem == null ? string.Empty : SourceItem.Category.ToString(); }
+            get { return SourceItem == null ? string.Empty : SourceItem.LocalizedCategory; }
         }
 
         public string Mechanism
         {
-            get { return SourceItem == null ? string.Empty : SourceItem.Mechanism; }
+            get { return SourceItem == null ? string.Empty : SourceItem.LocalizedMechanism; }
         }
 
         public string Name
@@ -99,7 +100,7 @@ namespace Botkiller.App.Models
 
         public string Mode
         {
-            get { return SourceItem != null && SourceItem.SupportsSafeApply ? "Automatisch / reversibel" : "Notify-only"; }
+            get { return SourceItem != null && SourceItem.SupportsSafeApply ? LocalizationService.Instance["review.mode.safe"] : LocalizationService.Instance["review.mode.notifyOnly"]; }
         }
 
         public string ForceState
@@ -108,10 +109,10 @@ namespace Botkiller.App.Models
             {
                 if (SourceItem != null && SourceItem.SupportsSafeApply)
                 {
-                    return "Nicht erforderlich";
+                    return LocalizationService.Instance["review.forceState.notRequired"];
                 }
 
-                return CanForceChange ? "Erzwingen nach Warnung möglich" : ForceChangeBlockReason;
+                return CanForceChange ? LocalizationService.Instance["review.forceState.allowed"] : LocalizationService.Instance.TranslateValue(ForceChangeBlockReason);
             }
         }
 
@@ -121,15 +122,15 @@ namespace Botkiller.App.Models
             {
                 if (!ApplyChange)
                 {
-                    return "Beibehalten";
+                    return LocalizationService.Instance["review.action.keep"];
                 }
 
                 if (SourceItem != null && SourceItem.SupportsSafeApply)
                 {
-                    return "Nach Backup anwenden";
+                    return LocalizationService.Instance["review.action.applyAfterBackup"];
                 }
 
-                return ForceChangeRequested ? "Erzwungen anwenden" : "Beibehalten (notify-only ohne Erzwingen)";
+                return ForceChangeRequested ? LocalizationService.Instance["review.action.forceApply"] : LocalizationService.Instance["review.action.keepNotifyOnly"];
             }
         }
     }

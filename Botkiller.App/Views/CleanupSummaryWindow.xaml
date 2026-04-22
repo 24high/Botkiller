@@ -1,0 +1,62 @@
+<Window x:Class="Botkiller.App.Views.CleanupSummaryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:helpers="clr-namespace:Botkiller.App.Helpers"
+    Title="{Binding WindowTitle}"
+        Width="980"
+        Height="640"
+        MinWidth="760"
+        MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        Background="#F4F1EA"
+        FontFamily="Segoe UI">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Background="#8C2F39" CornerRadius="10" Padding="18">
+            <StackPanel>
+                <TextBlock Text="{Binding WindowTitle}" FontSize="24" FontWeight="SemiBold" Foreground="White" />
+                <TextBlock Margin="0,8,0,0" Foreground="#F7E9EB" TextWrapping="Wrap"
+                           Text="{helpers:Loc cleanupSummary.header.description}" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Margin="0,12,0,12" Background="#FFF9E8" BorderBrush="#E2C56F" BorderThickness="1" CornerRadius="8" Padding="12">
+            <TextBlock TextWrapping="Wrap" Text="{Binding SummaryMessage}" />
+        </Border>
+
+        <Border Grid.Row="2" Background="#FFFDFC" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="10" Padding="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="#16324F" Text="{Binding ErrorHeading}" />
+
+                <ListBox Grid.Row="1" Margin="0,10,0,0" ItemsSource="{Binding Errors}" Background="Transparent" BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,0,0,8" Padding="10" Background="#F6F1EA" BorderBrush="#D7D0C6" BorderThickness="1" CornerRadius="6">
+                                <TextBlock TextWrapping="Wrap" Text="{Binding}" />
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="3" Margin="0,12,0,0" Background="#FFFDFC" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="10" Padding="12">
+            <DockPanel LastChildFill="False">
+                <TextBlock VerticalAlignment="Center" Width="760" TextWrapping="Wrap"
+                           Text="{helpers:Loc cleanupSummary.footer.description}" />
+                <Button DockPanel.Dock="Right" Content="{helpers:Loc common.close}" Width="120" Click="CloseClick" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

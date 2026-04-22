@@ -23,12 +23,12 @@ namespace Botkiller.App.Services
             this.logService = logService;
         }
 
-        public Task ApplyAsync(IEnumerable<AutorunItem> items, ISet<AutorunItem> forcedItems, BackupManifest manifest, bool dryRun, IProgress<ScanProgressInfo> progress, CancellationToken cancellationToken)
+        public Task ApplyAsync(IEnumerable<AutorunItem> items, ISet<AutorunItem> forcedItems, BackupManifest manifest, bool dryRun, IProgress<ScanProgressInfo> progress, ICollection<string> cleanupErrors, CancellationToken cancellationToken)
         {
-            return Task.Run(() => ApplyInternal(items ?? new List<AutorunItem>(), forcedItems ?? new HashSet<AutorunItem>(), manifest, dryRun, progress, cancellationToken), cancellationToken);
+            return Task.Run(() => ApplyInternal(items ?? new List<AutorunItem>(), forcedItems ?? new HashSet<AutorunItem>(), manifest, dryRun, progress, cleanupErrors, cancellationToken), cancellationToken);
         }
 
-        private void ApplyInternal(IEnumerable<AutorunItem> items, ISet<AutorunItem> forcedItems, BackupManifest manifest, bool dryRun, IProgress<ScanProgressInfo> progress, CancellationToken cancellationToken)
+        private void ApplyInternal(IEnumerable<AutorunItem> items, ISet<AutorunItem> forcedItems, BackupManifest manifest, bool dryRun, IProgress<ScanProgressInfo> progress, ICollection<string> cleanupErrors, CancellationToken cancellationToken)
         {
             var selected = items.Where(item => item != null).ToList();
             var total = selected.Count;
@@ -53,31 +53,41 @@ namespace Botkiller.App.Services
                     continue;
                 }
 
-                switch (item.ItemType)
+                try
                 {
-                    case AutorunItemType.RegistryValue:
-                        ApplyRegistryValue(item, isForced);
-                        break;
-                    case AutorunItemType.RegistrySubKey:
-                        ApplyRegistrySubKey(item, isForced);
-                        break;
-                    case AutorunItemType.RegistryMultiStringEntry:
-                        ApplyRegistryMultiStringEntry(item, isForced);
-                        break;
-                    case AutorunItemType.StartupFolderFile:
-                        ApplyStartupFolderMove(item, manifest, isForced);
-                        break;
-                    case AutorunItemType.ScheduledTask:
-                        taskSchedulerHelper.SetTaskEnabled(item.ScheduledTaskPath, false);
-                        item.Status = isForced ? "Erzwungen deaktiviert" : "Deaktiviert";
-                        break;
-                    case AutorunItemType.StartupApprovedState:
-                    case AutorunItemType.AppxStartupTask:
-                        ApplyStartupApproved(item, isForced);
-                        break;
-                    default:
-                        item.Status = "Nicht automatisch geändert";
-                        break;
+                    switch (item.ItemType)
+                    {
+                        case AutorunItemType.RegistryValue:
+                            ApplyRegistryValue(item, isForced);
+                            break;
+                        case AutorunItemType.RegistrySubKey:
+                            ApplyRegistrySubKey(item, isForced);
+                            break;
+                        case AutorunItemType.RegistryMultiStringEntry:
+                            ApplyRegistryMultiStringEntry(item, isForced);
+                            break;
+                        case AutorunItemType.StartupFolderFile:
+                            ApplyStartupFolderMove(item, manifest, isForced);
+                            break;
+                        case AutorunItemType.ScheduledTask:
+                            taskSchedulerHelper.SetTaskEnabled(item.ScheduledTaskPath, false);
+                            item.Status = isForced ? "Erzwungen deaktiviert" : "Deaktiviert";
+                            break;
+                        case AutorunItemType.StartupApprovedState:
+                        case AutorunItemType.AppxStartupTask:
+                            ApplyStartupApproved(item, isForced);
+                            break;
+                        default:
+                            item.Status = "Nicht automatisch geändert";
+                            break;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    var errorMessage = BuildCleanupErrorMessage(item, ex);
+                    item.Status = "Fehler: " + ex.Message;
+                    cleanupErrors?.Add(errorMessage);
+                    logService.Warn(errorMessage);
                 }
             }
         }
@@ -148,7 +158,14 @@ namespace Botkiller.App.Services
 
             if (File.Exists(item.OriginalFilePath))
             {
-                File.Delete(item.OriginalFilePath);
+                try
+                {
+                    File.Delete(item.OriginalFilePath);
+                }
+                catch (Exception ex)
+                {
+                    throw new IOException("Fehler beim Löschen eines Eintrags: " + item.OriginalFilePath, ex);
+                }
             }
 
             item.Status = isForced ? "Erzwungen in Quarantäne verschoben" : "In Quarantäne verschoben";
@@ -172,6 +189,20 @@ namespace Botkiller.App.Services
             raw[0] = 3;
             registryHelper.SetValue(item.RegistryLocation, item.RegistryValueName, raw, RegistryValueKind.Binary);
             item.Status = isForced ? "Erzwungen deaktiviert" : "Deaktiviert";
+        }
+
+        private static string BuildCleanupErrorMessage(AutorunItem item, Exception ex)
+        {
+            var localization = LocalizationService.Instance;
+            var itemName = item == null || string.IsNullOrWhiteSpace(item.Name)
+                ? item == null ? localization["cleanup.error.unknownEntry"] : item.TargetCommand ?? item.SourcePath ?? item.OriginalFilePath ?? item.ScheduledTaskPath ?? item.RegistryValueName ?? localization["cleanup.error.unknownEntry"]
+                : item.Name;
+
+            var mechanism = item == null || string.IsNullOrWhiteSpace(item.Mechanism)
+                ? string.Empty
+                : " [" + item.Mechanism + "]";
+
+            return localization.Format("cleanup.error.message", localization["cleanup.error.autorun"], itemName, mechanism, ex.Message);
         }
     }
 }

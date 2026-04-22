@@ -1,6 +1,7 @@
 using Botkiller.App.Models;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -54,7 +55,14 @@ namespace Botkiller.App.Services
             dynamic service = CreateService();
             dynamic folder = service.GetFolder(GetTaskFolder(taskPath));
             dynamic task = folder.GetTask(GetTaskName(taskPath));
-            task.Enabled = enabled;
+            try
+            {
+                task.Enabled = enabled;
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException("Task konnte nicht " + (enabled ? "aktiviert" : "deaktiviert") + " werden: " + GetTaskName(taskPath), ex);
+            }
         }
 
         public void RegisterTaskFromXml(string taskPath, string xml)

@@ -1,4 +1,5 @@
 using Botkiller.App.Helpers;
+using Botkiller.App.Services;
 using System.Runtime.Serialization;
 
 namespace Botkiller.App.Models
@@ -83,6 +84,66 @@ namespace Botkiller.App.Models
         public bool SupportsSafeApply
         {
             get { return ChangeCapability == ChangeCapability.SafeApply || ChangeCapability == ChangeCapability.BackupOnly; }
+        }
+
+        [IgnoreDataMember]
+        public string LocalizedCategory
+        {
+            get { return LocalizationService.Instance.TranslateValue(Category.ToString()); }
+        }
+
+        [IgnoreDataMember]
+        public string LocalizedMechanism
+        {
+            get { return LocalizationService.Instance.TranslateValue(Mechanism); }
+        }
+
+        [IgnoreDataMember]
+        public string LocalizedStartType
+        {
+            get { return LocalizationService.Instance.TranslateValue(StartType); }
+        }
+
+        [IgnoreDataMember]
+        public string LocalizedSignatureStatus
+        {
+            get { return LocalizationService.Instance.TranslateValue(SignatureStatus); }
+        }
+
+        [IgnoreDataMember]
+        public string LocalizedStatus
+        {
+            get { return LocalizationService.Instance.TranslateValue(Status); }
+        }
+
+        [IgnoreDataMember]
+        public string LocalizedSuggestedAction
+        {
+            get { return LocalizationService.Instance.TranslateValue(SuggestedAction); }
+        }
+
+        [IgnoreDataMember]
+        public string LocalizedForceChangeStatus
+        {
+            get { return LocalizationService.Instance.TranslateValue(ForceChangeStatus); }
+        }
+
+        [IgnoreDataMember]
+        public string LocalizedRationale
+        {
+            get { return LocalizationService.Instance.TranslateValue(Rationale); }
+        }
+
+        public void RefreshLocalization()
+        {
+            OnPropertyChanged(nameof(LocalizedCategory));
+            OnPropertyChanged(nameof(LocalizedMechanism));
+            OnPropertyChanged(nameof(LocalizedStartType));
+            OnPropertyChanged(nameof(LocalizedSignatureStatus));
+            OnPropertyChanged(nameof(LocalizedStatus));
+            OnPropertyChanged(nameof(LocalizedSuggestedAction));
+            OnPropertyChanged(nameof(LocalizedForceChangeStatus));
+            OnPropertyChanged(nameof(LocalizedRationale));
         }
     }
 }

@@ -16,6 +16,9 @@ namespace Botkiller.App.Services
             "RpcEptMapper",
             "DcomLaunch",
             "PlugPlay",
+            "DeviceInstall",
+            "DeviceAssociationService",
+            "DsmSvc",
             "EventLog",
             "ProfSvc",
             "UserManager",
@@ -35,6 +38,9 @@ namespace Botkiller.App.Services
             "W32Time",
             "Netman",
             "Themes",
+            "AudioEndpointBuilder",
+            "Audiosrv",
+            "ShellHWDetection",
             "CoreMessagingRegistrar",
             "StateRepository",
             "LSM",
@@ -135,7 +141,7 @@ namespace Botkiller.App.Services
 
                 var criticality = ClassifyCriticality(service, protectedDependencies);
                 var hasDependents = service.Dependents.Count > 0;
-                var canSafelyApply = !service.IsDriverService && criticality != ServiceCriticality.Critical && criticality != ServiceCriticality.Protected && !IsSecurityProduct(service);
+                var canSafelyApply = CanSafelyApply(service, criticality);
                 var suggestedAction = SuggestedActionKind.Keep;
                 var rationale = BuildBaselineRationale(service, criticality, hasDependents);
 
@@ -260,7 +266,52 @@ namespace Botkiller.App.Services
                 return false;
             }
 
-            var text = string.Join(" ", service.ServiceName, service.DisplayName, service.BinaryPath, service.Publisher, service.CompanyName).ToLowerInvariant();
+            return MatchesOptionalThirdPartyKeyword(service);
+        }
+
+        private static bool IsMediumCandidate(ServiceConfigurationInfo service, bool hasDependents)
+        {
+            if (hasDependents || IsSecurityProduct(service))
+            {
+                return false;
+            }
+
+            return service.IsMicrosoftBinary && OptionalWindowsServices.Contains(service.ServiceName) && !service.IsRunning;
+        }
+
+        private static bool IsHighCandidate(ServiceConfigurationInfo service, bool hasDependents, ISet<string> protectedDependencies)
+        {
+            if (hasDependents || IsSecurityProduct(service) || protectedDependencies.Contains(service.ServiceName))
+            {
+                return false;
+            }
+
+            if (service.IsMicrosoftBinary)
+            {
+                return OptionalWindowsServices.Contains(service.ServiceName);
+            }
+
+            return MatchesOptionalThirdPartyKeyword(service);
+        }
+
+        private static bool CanSafelyApply(ServiceConfigurationInfo service, ServiceCriticality criticality)
+        {
+            if (service.IsDriverService || criticality == ServiceCriticality.Critical || criticality == ServiceCriticality.Protected || IsSecurityProduct(service))
+            {
+                return false;
+            }
+
+            if (service.IsMicrosoftBinary)
+            {
+                return criticality == ServiceCriticality.OptionalWindows;
+            }
+
+            return true;
+        }
+
+        private static bool MatchesOptionalThirdPartyKeyword(ServiceConfigurationInfo service)
+        {
+            var text = BuildServiceSearchText(service);
             foreach (var keyword in OptionalThirdPartyKeywords)
             {
                 if (text.Contains(keyword))
@@ -272,34 +323,9 @@ namespace Botkiller.App.Services
             return false;
         }
 
-        private static bool IsMediumCandidate(ServiceConfigurationInfo service, bool hasDependents)
-        {
-            if (hasDependents || IsSecurityProduct(service))
-            {
-                return false;
-            }
-
-            if (!service.IsMicrosoftBinary)
-            {
-                return true;
-            }
-
-            return OptionalWindowsServices.Contains(service.ServiceName) && !service.IsRunning;
-        }
-
-        private static bool IsHighCandidate(ServiceConfigurationInfo service, bool hasDependents, ISet<string> protectedDependencies)
-        {
-            if (hasDependents || IsSecurityProduct(service) || protectedDependencies.Contains(service.ServiceName))
-            {
-                return false;
-            }
-
-            return string.Equals(service.StartMode, "Automatic", StringComparison.OrdinalIgnoreCase);
-        }
-
         private static bool IsSecurityProduct(ServiceConfigurationInfo service)
         {
-            var text = string.Join(" ", service.ServiceName, service.DisplayName, service.BinaryPath, service.Publisher, service.CompanyName).ToLowerInvariant();
+            var text = BuildServiceSearchText(service);
             foreach (var keyword in SecurityKeywords)
             {
                 if (text.Contains(keyword))
@@ -309,6 +335,11 @@ namespace Botkiller.App.Services
             }
 
             return false;
+        }
+
+        private static string BuildServiceSearchText(ServiceConfigurationInfo service)
+        {
+            return string.Join(" ", service.ServiceName, service.DisplayName, service.BinaryPath, service.Publisher, service.CompanyName).ToLowerInvariant();
         }
 
         private static string BuildBaselineRationale(ServiceConfigurationInfo service, ServiceCriticality criticality, bool hasDependents)
