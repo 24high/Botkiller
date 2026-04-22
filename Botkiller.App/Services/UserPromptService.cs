@@ -1,0 +1,80 @@
+using Botkiller.App.Models;
+using Botkiller.App.Views;
+using Microsoft.Win32;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Windows;
+
+namespace Botkiller.App.Services
+{
+    public sealed class UserPromptService
+    {
+        public bool Confirm(string title, string message, MessageBoxImage image)
+        {
+            return MessageBox.Show(message, title, MessageBoxButton.YesNo, image, MessageBoxResult.No) == MessageBoxResult.Yes;
+        }
+
+        public void ShowInfo(string title, string message)
+        {
+            MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        public void ShowWarning(string title, string message)
+        {
+            MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        public void ShowError(string title, string message)
+        {
+            MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        public bool ReviewPendingChanges(IList<ChangeReviewItem> items, bool dryRunMode)
+        {
+            var dialog = new ChangeReviewWindow(items, dryRunMode);
+            if (Application.Current != null && Application.Current.MainWindow != null && Application.Current.MainWindow != dialog)
+            {
+                dialog.Owner = Application.Current.MainWindow;
+            }
+
+            return dialog.ShowDialog() == true;
+        }
+
+        public string ShowSaveDialog(string title, string filter, string defaultFileName)
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = title,
+                Filter = filter,
+                FileName = defaultFileName,
+                AddExtension = true,
+                OverwritePrompt = true
+            };
+
+            return dialog.ShowDialog() == true ? dialog.FileName : string.Empty;
+        }
+
+        public string ShowOpenDialog(string title, string filter)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = title,
+                Filter = filter,
+                CheckFileExists = true,
+                Multiselect = false
+            };
+
+            return dialog.ShowDialog() == true ? dialog.FileName : string.Empty;
+        }
+
+        public void OpenWithShell(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return;
+            }
+
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+    }
+}
