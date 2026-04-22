@@ -6,6 +6,8 @@ namespace Botkiller.App.Helpers
 {
     public static class PathHelper
     {
+        private const string SystemRootPrefix = "\\SystemRoot\\";
+        private const string NtPathPrefix = "\\??\\";
         private static readonly Regex ExecutableRegex = new Regex(@"^(?:""(?<quoted>[^""]+)""|(?<plain>[^\s]+))(?:\s+.*)?$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         public static string ExpandPath(string input)
@@ -15,7 +17,20 @@ namespace Botkiller.App.Helpers
                 return string.Empty;
             }
 
-            return Environment.ExpandEnvironmentVariables(input.Trim());
+            var expanded = Environment.ExpandEnvironmentVariables(input.Trim());
+            if (expanded.StartsWith(NtPathPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                expanded = expanded.Substring(NtPathPrefix.Length);
+            }
+
+            if (expanded.StartsWith(SystemRootPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                var relativePath = expanded.Substring(SystemRootPrefix.Length).TrimStart('\\');
+                return Path.Combine(windowsDirectory, relativePath);
+            }
+
+            return expanded;
         }
 
         public static string NormalizeExecutablePath(string commandOrPath)

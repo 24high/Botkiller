@@ -15,6 +15,9 @@ namespace Botkiller.App.Services
             "RpcSs",
             "RpcEptMapper",
             "DcomLaunch",
+            "EventSystem",
+            "COMSysApp",
+            "SENS",
             "PlugPlay",
             "DeviceInstall",
             "DeviceAssociationService",
@@ -46,6 +49,8 @@ namespace Botkiller.App.Services
             "LSM",
             "AppXSvc",
             "ClipSVC",
+            "VSS",
+            "swprv",
             "WdNisSvc",
             "WinDefend",
             "SecurityHealthService",
@@ -301,6 +306,11 @@ namespace Botkiller.App.Services
                 return false;
             }
 
+            if (IsWindowsHostedService(service) && criticality != ServiceCriticality.OptionalWindows)
+            {
+                return false;
+            }
+
             if (service.IsMicrosoftBinary)
             {
                 return criticality == ServiceCriticality.OptionalWindows;
@@ -340,6 +350,12 @@ namespace Botkiller.App.Services
         private static string BuildServiceSearchText(ServiceConfigurationInfo service)
         {
             return string.Join(" ", service.ServiceName, service.DisplayName, service.BinaryPath, service.Publisher, service.CompanyName).ToLowerInvariant();
+        }
+
+        private static bool IsWindowsHostedService(ServiceConfigurationInfo service)
+        {
+            var normalizedBinaryPath = PathHelper.NormalizeExecutablePath(service == null ? null : service.BinaryPath);
+            return !string.IsNullOrWhiteSpace(normalizedBinaryPath) && PathHelper.IsUnderWindowsDirectory(normalizedBinaryPath);
         }
 
         private static string BuildBaselineRationale(ServiceConfigurationInfo service, ServiceCriticality criticality, bool hasDependents)
