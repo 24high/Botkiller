@@ -15,8 +15,9 @@ namespace Botkiller.App.Services
 {
     public sealed class BackupManager
     {
-        private const int RestorePointVerificationAttempts = 5;
+        private const int RestorePointVerificationAttempts = 20;
         private const int RestorePointVerificationDelayMilliseconds = 1000;
+        private const int DefaultRestorePointCreationFrequencyMinutes = 24 * 60;
 
         private readonly RegistryHelper registryHelper;
         private readonly TaskSchedulerHelper taskSchedulerHelper;
@@ -391,6 +392,12 @@ namespace Botkiller.App.Services
                             return string.Format(CultureInfo.InvariantCulture, "Systemwiederherstellungspunkt erstellt. Sequenz: {0}.", restorePoint.SequenceNumber);
                         }
 
+                        var reusableRestorePoint = FindReusableRestorePoint(requestStartedUtc, previousMaxSequenceNumber);
+                        if (reusableRestorePoint != null)
+                        {
+                            return string.Format(CultureInfo.InvariantCulture, "Systemwiederherstellungspunkt verfügbar. Sequenz: {0}. Windows hat wegen Frequenzlimit keinen neuen Punkt angelegt.", reusableRestorePoint.SequenceNumber);
+                        }
+
                         return "Systemwiederherstellungspunkt von Windows angenommen, aber nicht nachweisbar. " + BuildRestorePointVerificationHint();
                     }
                 }
@@ -447,6 +454,36 @@ namespace Botkiller.App.Services
             return null;
         }
 
+        private RestorePointInfo FindReusableRestorePoint(DateTime requestStartedUtc, int previousMaxSequenceNumber)
+        {
+            if (previousMaxSequenceNumber < 0)
+            {
+                return null;
+            }
+
+            var frequencyLimitMinutes = GetRestorePointCreationFrequencyMinutes();
+            if (frequencyLimitMinutes <= 0)
+            {
+                return null;
+            }
+
+            var latestRestorePoint = GetRestorePoints()
+                .OrderByDescending(item => item.SequenceNumber)
+                .FirstOrDefault();
+
+            if (latestRestorePoint == null || latestRestorePoint.SequenceNumber != previousMaxSequenceNumber || !latestRestorePoint.CreatedUtc.HasValue)
+            {
+                return null;
+            }
+
+            if (latestRestorePoint.CreatedUtc.Value < requestStartedUtc.AddMinutes(-frequencyLimitMinutes))
+            {
+                return null;
+            }
+
+            return latestRestorePoint;
+        }
+
         private IList<RestorePointInfo> GetRestorePoints()
         {
             var restorePoints = new List<RestorePointInfo>();
@@ -473,7 +510,22 @@ namespace Botkiller.App.Services
 
         private static bool IsRestorePointSuccess(string restorePointResult)
         {
-            return restorePointResult.StartsWith("Systemwiederherstellungspunkt erstellt", StringComparison.OrdinalIgnoreCase);
+            return !string.IsNullOrWhiteSpace(restorePointResult)
+                && (restorePointResult.StartsWith("Systemwiederherstellungspunkt erstellt", StringComparison.OrdinalIgnoreCase)
+                    || restorePointResult.StartsWith("Systemwiederherstellungspunkt verfügbar", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static int GetRestorePointCreationFrequencyMinutes()
+        {
+            using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore"))
+            {
+                if (TryReadRegistryDword(key, "SystemRestorePointCreationFrequency", out var restorePointFrequency))
+                {
+                    return Math.Max(restorePointFrequency, 0);
+                }
+            }
+
+            return DefaultRestorePointCreationFrequencyMinutes;
         }
 
         private static string BuildRestorePointVerificationHint()

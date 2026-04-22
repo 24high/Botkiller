@@ -192,6 +192,11 @@ namespace Botkiller.App.Services
                 return true;
             }
 
+            if (TryTranslatePrefix(value, "Systemwiederherstellungspunkt verfügbar. Sequenz: ", "value.restorePointAvailableSequence", out translated, false, ". Windows hat wegen Frequenzlimit keinen neuen Punkt angelegt."))
+            {
+                return true;
+            }
+
             if (TryTranslatePrefix(value, "Systemwiederherstellungspunkt nicht erstellt. Rückgabecode: ", "value.restorePointNotCreatedCode", out translated))
             {
                 return true;
@@ -613,6 +618,7 @@ namespace Botkiller.App.Services
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "progress.restoreItem", "Wiederherstellung: {0}", "Restoring: {0}");
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "progress.disableService", "Deaktiviere Dienst {0}", "Disabling service {0}");
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "value.restorePointCreatedSequence", "Systemwiederherstellungspunkt erstellt. Sequenz: {0}.", "Restore point created. Sequence: {0}.");
+            AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "value.restorePointAvailableSequence", "Systemwiederherstellungspunkt verfügbar. Sequenz: {0}. Windows hat wegen Frequenzlimit keinen neuen Punkt angelegt.", "Restore point available. Sequence: {0}. Windows did not create a new restore point because of the frequency limit.");
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "value.restorePointNotCreatedCode", "Systemwiederherstellungspunkt nicht erstellt. Rückgabecode: {0}", "Restore point was not created. Return code: {0}");
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "value.restorePointUnavailable", "Systemwiederherstellungspunkt nicht verfügbar: {0}", "Restore point unavailable: {0}");
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "value.restorePointNotVerified", "Systemwiederherstellungspunkt von Windows angenommen, aber nicht nachweisbar. {0}", "Restore point was accepted by Windows but could not be verified. {0}");

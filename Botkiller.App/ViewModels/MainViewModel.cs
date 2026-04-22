@@ -575,7 +575,9 @@ namespace Botkiller.App.ViewModels
 
         private static bool IsRestorePointCreated(string restorePointResult)
         {
-            return !string.IsNullOrWhiteSpace(restorePointResult) && restorePointResult.StartsWith("Systemwiederherstellungspunkt erstellt", StringComparison.OrdinalIgnoreCase);
+            return !string.IsNullOrWhiteSpace(restorePointResult)
+                && (restorePointResult.StartsWith("Systemwiederherstellungspunkt erstellt", StringComparison.OrdinalIgnoreCase)
+                    || restorePointResult.StartsWith("Systemwiederherstellungspunkt verfügbar", StringComparison.OrdinalIgnoreCase));
         }
 
         private string BuildCleanupCompletionMessage()
