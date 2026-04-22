@@ -579,6 +579,7 @@ namespace Botkiller.App.ViewModels
                 return;
             }
 
+            item.IsSelected = true;
             item.ForceChangeStatus = ForcedChangePolicy.DescribeForceChangeStatus(item);
             item.PropertyChanged += ResultOnPropertyChanged;
             Results.Add(item);
