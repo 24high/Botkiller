@@ -2,6 +2,8 @@ using Botkiller.App.Helpers;
 using Botkiller.App.Services;
 using Botkiller.App.ViewModels;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Controls;
 
 namespace Botkiller.App.Views
 {
@@ -26,6 +28,55 @@ namespace Botkiller.App.Views
             var userPromptService = new UserPromptService();
 
             DataContext = new MainViewModel(autorunScanner, autorunRemover, backupManager, serviceControllerFacade, serviceClassifier, rootkitScanner, userPromptService, logService);
+            StateChanged += OnStateChanged;
+            UpdateMaximizeRestoreGlyph();
+        }
+
+        private void TitleBar_OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ClickCount == 2)
+            {
+                ToggleWindowState();
+                return;
+            }
+
+            DragMove();
+        }
+
+        private void MinimizeButton_OnClick(object sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState.Minimized;
+        }
+
+        private void MaximizeRestoreButton_OnClick(object sender, RoutedEventArgs e)
+        {
+            ToggleWindowState();
+        }
+
+        private void CloseButton_OnClick(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+
+        private void OnStateChanged(object sender, System.EventArgs e)
+        {
+            UpdateMaximizeRestoreGlyph();
+        }
+
+        private void ToggleWindowState()
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        }
+
+        private void UpdateMaximizeRestoreGlyph()
+        {
+            var maximizeRestoreIcon = FindName("MaximizeRestoreIcon") as TextBlock;
+            if (maximizeRestoreIcon == null)
+            {
+                return;
+            }
+
+            maximizeRestoreIcon.Text = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
         }
     }
 }
