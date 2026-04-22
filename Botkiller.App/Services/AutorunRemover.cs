@@ -23,12 +23,12 @@ namespace Botkiller.App.Services
             this.logService = logService;
         }
 
-        public Task ApplyAsync(IEnumerable<AutorunItem> items, ISet<AutorunItem> forcedItems, BackupManifest manifest, bool dryRun, IProgress<ScanProgressInfo> progress, ICollection<string> cleanupErrors, CancellationToken cancellationToken)
+        public Task ApplyAsync(IEnumerable<AutorunItem> items, ISet<AutorunItem> forcedItems, BackupManifest manifest, IProgress<ScanProgressInfo> progress, ICollection<string> cleanupErrors, CancellationToken cancellationToken)
         {
-            return Task.Run(() => ApplyInternal(items ?? new List<AutorunItem>(), forcedItems ?? new HashSet<AutorunItem>(), manifest, dryRun, progress, cleanupErrors, cancellationToken), cancellationToken);
+            return Task.Run(() => ApplyInternal(items ?? new List<AutorunItem>(), forcedItems ?? new HashSet<AutorunItem>(), manifest, progress, cleanupErrors, cancellationToken), cancellationToken);
         }
 
-        private void ApplyInternal(IEnumerable<AutorunItem> items, ISet<AutorunItem> forcedItems, BackupManifest manifest, bool dryRun, IProgress<ScanProgressInfo> progress, ICollection<string> cleanupErrors, CancellationToken cancellationToken)
+        private void ApplyInternal(IEnumerable<AutorunItem> items, ISet<AutorunItem> forcedItems, BackupManifest manifest, IProgress<ScanProgressInfo> progress, ICollection<string> cleanupErrors, CancellationToken cancellationToken)
         {
             var selected = items.Where(item => item != null).ToList();
             var total = selected.Count;
@@ -44,12 +44,6 @@ namespace Botkiller.App.Services
                 if (item.ChangeCapability != ChangeCapability.SafeApply && !isForced)
                 {
                     item.Status = "Nur Bericht";
-                    continue;
-                }
-
-                if (dryRun)
-                {
-                    item.Status = isForced ? "Dry-Run (Force)" : "Dry-Run";
                     continue;
                 }
 

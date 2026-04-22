@@ -34,7 +34,6 @@ namespace Botkiller.App.ViewModels
         private object[] statusMessageArguments;
         private int progressValue;
         private bool isBusy;
-        private bool dryRunMode = true;
         private string lastBackupManifestPath;
         private ServiceTuningLevel selectedServiceLevel = ServiceTuningLevel.Medium;
 
@@ -125,12 +124,6 @@ namespace Botkiller.App.ViewModels
                     UpdateCommandStates();
                 }
             }
-        }
-
-        public bool DryRunMode
-        {
-            get { return dryRunMode; }
-            set { SetProperty(ref dryRunMode, value); }
         }
 
         public string LastBackupManifestPath
@@ -286,7 +279,7 @@ namespace Botkiller.App.ViewModels
                     return;
                 }
 
-                var manifest = await Task.Run(() => backupManager.CaptureSnapshot(selection.Autoruns, selection.Services, DryRunMode, CreateProgressHandler(), token), token).ConfigureAwait(true);
+                var manifest = await Task.Run(() => backupManager.CaptureSnapshot(selection.Autoruns, selection.Services, false, CreateProgressHandler(), token), token).ConfigureAwait(true);
                 LastBackupManifestPath = Path.Combine(manifest.BackupDirectory, "backup-manifest.json");
                 SetLocalizedStatus("status.backupCreated", LastBackupManifestPath);
                 logService.Info("Backup erstellt: " + LastBackupManifestPath);
@@ -317,7 +310,7 @@ namespace Botkiller.App.ViewModels
                 return;
             }
 
-            if (!userPromptService.ReviewPendingChanges(reviewItems, DryRunMode))
+            if (!userPromptService.ReviewPendingChanges(reviewItems))
             {
                 return;
             }
@@ -331,7 +324,7 @@ namespace Botkiller.App.ViewModels
                 return;
             }
 
-            if (plan.HasForcedChanges && !DryRunMode)
+            if (plan.HasForcedChanges)
             {
                 if (!userPromptService.Confirm(localizationService["dialog.forceConfirm.title"], localizationService["dialog.forceConfirm.message"], MessageBoxImage.Warning))
                 {
@@ -356,10 +349,10 @@ namespace Botkiller.App.ViewModels
                     logService.Warn(string.Format("Erzwungene Änderungen freigegeben: {0} Autorun(s), {1} Dienst(e).", plan.ForcedAutoruns.Count, plan.ForcedServices.Count));
                 }
 
-                var manifest = await Task.Run(() => backupManager.CaptureSnapshot(plan.Autoruns, plan.Services, DryRunMode, progress, token), token).ConfigureAwait(true);
+                var manifest = await Task.Run(() => backupManager.CaptureSnapshot(plan.Autoruns, plan.Services, false, progress, token), token).ConfigureAwait(true);
                 LastBackupManifestPath = Path.Combine(manifest.BackupDirectory, "backup-manifest.json");
 
-                if (!DryRunMode && !IsRestorePointCreated(manifest.RestorePointResult))
+                if (!IsRestorePointCreated(manifest.RestorePointResult))
                 {
                     var warningMessage = localizationService.Format("dialog.backup.savedAt", LastBackupManifestPath) + "\n\n" + localizationService.TranslateValue(manifest.RestorePointResult) + "\n\n" + localizationService["dialog.restorePointMissing.continueQuestion"];
                     if (!userPromptService.Confirm(localizationService["dialog.restorePointMissing.title"], warningMessage, MessageBoxImage.Warning))
@@ -370,30 +363,27 @@ namespace Botkiller.App.ViewModels
                     }
                 }
 
-                await autorunRemover.ApplyAsync(plan.Autoruns, plan.ForcedAutoruns, manifest, DryRunMode, progress, cleanupErrors, token).ConfigureAwait(true);
+                await autorunRemover.ApplyAsync(plan.Autoruns, plan.ForcedAutoruns, manifest, progress, cleanupErrors, token).ConfigureAwait(true);
                 await ApplyServiceChangesAsync(plan.Services, plan.ForcedServices, cleanupErrors, progress, token).ConfigureAwait(true);
 
                 if (cleanupErrors.Any())
                 {
-                    SetLocalizedStatus(DryRunMode ? "status.dryRunCompletedWithErrors" : "status.cleanupCompletedWithErrors", cleanupErrors.Count);
+                    SetLocalizedStatus("status.cleanupCompletedWithErrors", cleanupErrors.Count);
                     logService.Warn(StatusMessage);
                 }
                 else
                 {
-                    SetLocalizedStatus(DryRunMode ? "status.dryRunCompleted" : "status.applyCompleted");
+                    SetLocalizedStatus("status.applyCompleted");
                     logService.Info(StatusMessage);
                 }
 
-                if (!DryRunMode)
+                if (cleanupErrors.Any())
                 {
-                    if (cleanupErrors.Any())
-                    {
-                        userPromptService.ShowCleanupSummary(localizationService["cleanupSummary.windowTitle"], BuildCleanupCompletionMessage(), cleanupErrors.Select(localizationService.TranslateValue).ToList());
-                    }
-                    else
-                    {
-                        userPromptService.ShowInfo(localizationService["dialog.cleanup.completedTitle"], BuildCleanupCompletionMessage());
-                    }
+                    userPromptService.ShowCleanupSummary(localizationService["cleanupSummary.windowTitle"], BuildCleanupCompletionMessage(), cleanupErrors.Select(localizationService.TranslateValue).ToList());
+                }
+                else
+                {
+                    userPromptService.ShowInfo(localizationService["dialog.cleanup.completedTitle"], BuildCleanupCompletionMessage());
                 }
             }, "error.applyFailed").ConfigureAwait(true);
         }
@@ -465,12 +455,6 @@ namespace Botkiller.App.ViewModels
                     });
 
                     var isForced = forceSet.Contains(service);
-
-                    if (DryRunMode)
-                    {
-                        service.Status = isForced ? "Dry-Run (Force)" : "Dry-Run";
-                        continue;
-                    }
 
                     if (!service.SupportsSafeApply && !isForced)
                     {

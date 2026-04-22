@@ -41,9 +41,9 @@ namespace Botkiller.App.Services
             dialog.ShowDialog();
         }
 
-        public bool ReviewPendingChanges(IList<ChangeReviewItem> items, bool dryRunMode)
+        public bool ReviewPendingChanges(IList<ChangeReviewItem> items)
         {
-            var dialog = new ChangeReviewWindow(items, dryRunMode);
+            var dialog = new ChangeReviewWindow(items);
             if (Application.Current != null && Application.Current.MainWindow != null && Application.Current.MainWindow != dialog)
             {
                 dialog.Owner = Application.Current.MainWindow;

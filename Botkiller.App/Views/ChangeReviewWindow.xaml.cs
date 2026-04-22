@@ -1,5 +1,4 @@
 using Botkiller.App.Models;
-using Botkiller.App.Services;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -10,17 +9,13 @@ namespace Botkiller.App.Views
 {
     public partial class ChangeReviewWindow : Window
     {
-        public ChangeReviewWindow(IEnumerable<ChangeReviewItem> items, bool dryRunMode)
+        public ChangeReviewWindow(IEnumerable<ChangeReviewItem> items)
         {
             InitializeComponent();
             var allItems = (items ?? Enumerable.Empty<ChangeReviewItem>()).ToList();
             Items = new ObservableCollection<ChangeReviewItem>(allItems);
             RegularItems = new ObservableCollection<ChangeReviewItem>(allItems.Where(item => item != null && !item.IsNotifyOnly));
             ScanOnlyItems = new ObservableCollection<ChangeReviewItem>(allItems.Where(item => item != null && item.IsNotifyOnly));
-            var localization = LocalizationService.Instance;
-            DryRunHint = dryRunMode
-                ? localization["review.dryRun.enabled"]
-                : localization["review.dryRun.disabled"];
 
             DataContext = this;
         }
@@ -30,8 +25,6 @@ namespace Botkiller.App.Views
         public ObservableCollection<ChangeReviewItem> RegularItems { get; private set; }
 
         public ObservableCollection<ChangeReviewItem> ScanOnlyItems { get; private set; }
-
-        public string DryRunHint { get; private set; }
 
         public bool HasRegularItems
         {

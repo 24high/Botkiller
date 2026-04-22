@@ -52,7 +52,6 @@
                               ItemsSource="{Binding Source={x:Static services:LocalizationService.Instance}, Path=AvailableLanguages}"
                               SelectedItem="{Binding Source={x:Static services:LocalizationService.Instance}, Path=SelectedLanguage, Mode=TwoWay}"
                               DisplayMemberPath="DisplayName" />
-                    <CheckBox Content="{helpers:Loc main.dryRun}" IsChecked="{Binding DryRunMode}" Foreground="White" FontWeight="SemiBold" Margin="0,0,0,8" />
                     <TextBlock Foreground="#FCD6C9" Width="340" TextWrapping="Wrap"
                                Text="{helpers:Loc main.highRiskHint}" />
                 </StackPanel>
