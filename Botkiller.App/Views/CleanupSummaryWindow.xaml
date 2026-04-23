@@ -1,16 +1,16 @@
 <Window x:Class="Botkiller.App.Views.CleanupSummaryWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:helpers="clr-namespace:Botkiller.App.Helpers"
-    Title="{Binding WindowTitle}"
+        xmlns:helpers="clr-namespace:Botkiller.App.Helpers"
+        Title="{Binding WindowTitle}"
         Width="980"
         Height="640"
         MinWidth="760"
         MinHeight="520"
         WindowStartupLocation="CenterOwner"
-        Background="#F4F1EA"
+        Background="{StaticResource Brush.WindowGradient}"
         FontFamily="Segoe UI">
-    <Grid Margin="16">
+    <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -18,32 +18,47 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Background="#8C2F39" CornerRadius="10" Padding="18">
+        <Border Style="{StaticResource CardBorderStyle}" Padding="18">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#2D1C2A" Offset="0" />
+                    <GradientStop Color="#3A2740" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
             <StackPanel>
                 <TextBlock Text="{Binding WindowTitle}" FontSize="24" FontWeight="SemiBold" Foreground="White" />
-                <TextBlock Margin="0,8,0,0" Foreground="#F7E9EB" TextWrapping="Wrap"
+                <TextBlock Margin="0,8,0,0"
+                           Foreground="#F4DDEA"
+                           TextWrapping="Wrap"
                            Text="{helpers:Loc cleanupSummary.header.description}" />
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="1" Margin="0,12,0,12" Background="#FFF9E8" BorderBrush="#E2C56F" BorderThickness="1" CornerRadius="8" Padding="12">
-            <TextBlock TextWrapping="Wrap" Text="{Binding SummaryMessage}" />
+        <Border Grid.Row="1" Margin="0,12,0,12" CornerRadius="10" Padding="12" Background="#2A2417" BorderBrush="#695736" BorderThickness="1">
+            <TextBlock TextWrapping="Wrap" Foreground="#F6E7C8" Text="{Binding SummaryMessage}" />
         </Border>
 
-        <Border Grid.Row="2" Background="#FFFDFC" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="10" Padding="12">
+        <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="12">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="#16324F" Text="{Binding ErrorHeading}" />
+                <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding ErrorHeading}" />
 
-                <ListBox Grid.Row="1" Margin="0,10,0,0" ItemsSource="{Binding Errors}" Background="Transparent" BorderThickness="0">
+                <ListBox Grid.Row="1" Margin="0,10,0,0" ItemsSource="{Binding Errors}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border Margin="0,0,0,8" Padding="10" Background="#F6F1EA" BorderBrush="#D7D0C6" BorderThickness="1" CornerRadius="6">
-                                <TextBlock TextWrapping="Wrap" Text="{Binding}" />
+                            <!-- Elevated list tiles for better scannability -->
+                            <Border Margin="0,0,0,8"
+                                    Padding="10"
+                                    CornerRadius="8"
+                                    Background="#10182B"
+                                    BorderBrush="{StaticResource Brush.Border}"
+                                    BorderThickness="1"
+                                    Effect="{StaticResource Shadow.Soft}">
+                                <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextStyle}" Text="{Binding}" />
                             </Border>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -51,11 +66,14 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="3" Margin="0,12,0,0" Background="#FFFDFC" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="10" Padding="12">
+        <Border Grid.Row="3" Margin="0,12,0,0" Style="{StaticResource CardBorderStyle}" Padding="12">
             <DockPanel LastChildFill="False">
-                <TextBlock VerticalAlignment="Center" Width="760" TextWrapping="Wrap"
+                <TextBlock VerticalAlignment="Center"
+                           Width="760"
+                           TextWrapping="Wrap"
+                           Style="{StaticResource CaptionTextStyle}"
                            Text="{helpers:Loc cleanupSummary.footer.description}" />
-                <Button DockPanel.Dock="Right" Content="{helpers:Loc common.close}" Width="120" Click="CloseClick" />
+                <Button DockPanel.Dock="Right" Content="{helpers:Loc common.close}" Width="120" Style="{StaticResource PrimaryButtonStyle}" Click="CloseClick" />
             </DockPanel>
         </Border>
     </Grid>

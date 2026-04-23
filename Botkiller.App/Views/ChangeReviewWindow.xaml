@@ -4,17 +4,18 @@
         xmlns:helpers="clr-namespace:Botkiller.App.Helpers"
         xmlns:views="clr-namespace:Botkiller.App.Views"
         Title="{helpers:Loc review.windowTitle}"
-        Width="1420"
-        Height="820"
+        Width="1440"
+        Height="860"
         MinWidth="1180"
         MinHeight="700"
         WindowStartupLocation="CenterOwner"
-        Background="#F4F1EA"
+        Background="{StaticResource Brush.WindowGradient}"
         FontFamily="Segoe UI">
     <Window.Resources>
         <views:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
     </Window.Resources>
-    <Grid Margin="16">
+
+    <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -22,48 +23,73 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Background="#16324F" CornerRadius="10" Padding="18">
+        <!-- Header card: high contrast + gradient for clear information hierarchy -->
+        <Border Style="{StaticResource CardBorderStyle}" Padding="20">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#1A2540" Offset="0" />
+                    <GradientStop Color="#212E4E" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
             <StackPanel>
-                <TextBlock Text="{helpers:Loc review.header.title}" FontSize="24" FontWeight="SemiBold" Foreground="White" />
-                <TextBlock Margin="0,8,0,0" Foreground="#E3EDF7" TextWrapping="Wrap"
+                <TextBlock Text="{helpers:Loc review.header.title}" FontSize="26" FontWeight="SemiBold" />
+                <TextBlock Margin="0,8,0,0"
+                           TextWrapping="Wrap"
+                           Style="{StaticResource CaptionTextStyle}"
                            Text="{helpers:Loc review.header.description}" />
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="1" Margin="0,12,0,12" Background="#FFF1F1" BorderBrush="#C64545" BorderThickness="1" CornerRadius="8" Padding="12">
-            <TextBlock Foreground="#7E1111" FontWeight="SemiBold" TextWrapping="Wrap"
+        <Border Grid.Row="1"
+                Margin="0,14,0,14"
+                Padding="14"
+                CornerRadius="10"
+                Background="#291B28"
+                BorderBrush="#5A334D"
+                BorderThickness="1"
+                Effect="{StaticResource Shadow.Soft}">
+            <TextBlock Foreground="#FFD5E2"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap"
                        Text="{helpers:Loc review.warning.description}" />
         </Border>
 
-        <Border Grid.Row="2" Background="#FFFDFC" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="10" Padding="8">
+        <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="10">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
-                    <RowDefinition Height="12" />
+                    <RowDefinition Height="14" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Border Background="#F7FAFD" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="8" Padding="8">
+                <Border CornerRadius="10" Background="#10182C" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Padding="10">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <StackPanel Margin="0,0,0,8">
-                            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="#16324F" Text="{helpers:Loc review.regular.title}" />
-                            <TextBlock Margin="0,4,0,0" Foreground="#35506C" TextWrapping="Wrap"
+                        <StackPanel Margin="0,0,0,10">
+                            <TextBlock FontSize="17" FontWeight="SemiBold" Text="{helpers:Loc review.regular.title}" />
+                            <TextBlock Margin="0,4,0,0"
+                                       Style="{StaticResource CaptionTextStyle}"
+                                       TextWrapping="Wrap"
                                        Text="{helpers:Loc review.regular.description}" />
                         </StackPanel>
 
                         <Grid Grid.Row="1">
-                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#5C6B79"
+                            <TextBlock HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Style="{StaticResource CaptionTextStyle}"
                                        Visibility="{Binding HasRegularItems, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Invert}"
                                        Text="{helpers:Loc review.regular.empty}" />
 
-                            <DataGrid ItemsSource="{Binding RegularItems}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
-                                      SelectionMode="Extended" AlternationCount="2" HeadersVisibility="Column"
-                                      GridLinesVisibility="Horizontal" RowBackground="#FFFDFC" AlternatingRowBackground="#F5F1EA"
+                            <DataGrid ItemsSource="{Binding RegularItems}"
+                                      AutoGenerateColumns="False"
+                                      CanUserAddRows="False"
+                                      IsReadOnly="False"
+                                      SelectionMode="Extended"
+                                      AlternationCount="2"
                                       FrozenColumnCount="4"
                                       Visibility="{Binding HasRegularItems, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <DataGrid.Columns>
@@ -94,27 +120,34 @@
                     </Grid>
                 </Border>
 
-                <Border Grid.Row="2" Background="#FFF7F7" BorderBrush="#D9B8B8" BorderThickness="1" CornerRadius="8" Padding="8">
+                <Border Grid.Row="2" CornerRadius="10" Background="#1D1624" BorderBrush="#4D314C" BorderThickness="1" Padding="10">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <StackPanel Margin="0,0,0,8">
-                            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="#7E1111" Text="{helpers:Loc review.scanOnly.title}" />
-                            <TextBlock Margin="0,4,0,0" Foreground="#7E1111" TextWrapping="Wrap"
+                        <StackPanel Margin="0,0,0,10">
+                            <TextBlock FontSize="17" FontWeight="SemiBold" Foreground="#FFD5E2" Text="{helpers:Loc review.scanOnly.title}" />
+                            <TextBlock Margin="0,4,0,0"
+                                       Foreground="#E4BFD0"
+                                       TextWrapping="Wrap"
                                        Text="{helpers:Loc review.scanOnly.description}" />
                         </StackPanel>
 
                         <Grid Grid.Row="1">
-                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#7E1111"
+                            <TextBlock HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Foreground="#E4BFD0"
                                        Visibility="{Binding HasScanOnlyItems, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Invert}"
                                        Text="{helpers:Loc review.scanOnly.empty}" />
 
-                            <DataGrid ItemsSource="{Binding ScanOnlyItems}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
-                                      SelectionMode="Extended" AlternationCount="2" HeadersVisibility="Column"
-                                      GridLinesVisibility="Horizontal" RowBackground="#FFFDFC" AlternatingRowBackground="#F8ECEC"
+                            <DataGrid ItemsSource="{Binding ScanOnlyItems}"
+                                      AutoGenerateColumns="False"
+                                      CanUserAddRows="False"
+                                      IsReadOnly="False"
+                                      SelectionMode="Extended"
+                                      AlternationCount="2"
                                       FrozenColumnCount="4"
                                       Visibility="{Binding HasScanOnlyItems, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <DataGrid.Columns>
@@ -147,13 +180,16 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="3" Margin="0,12,0,0" Background="#FFFDFC" BorderBrush="#CCD4DD" BorderThickness="1" CornerRadius="10" Padding="12">
+        <Border Grid.Row="3" Margin="0,14,0,0" Style="{StaticResource CardBorderStyle}" Padding="14">
             <DockPanel LastChildFill="False">
-                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Width="760"
+                <TextBlock VerticalAlignment="Center"
+                           Width="760"
+                           TextWrapping="Wrap"
+                           Style="{StaticResource CaptionTextStyle}"
                            Text="{helpers:Loc review.footer.description}" />
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="{helpers:Loc common.cancel}" Width="120" Margin="0,0,8,0" Click="CancelClick" />
-                    <Button Content="{helpers:Loc review.button.apply}" Width="240" Background="#275D38" Foreground="White" Click="ApplyClick" />
+                    <Button Content="{helpers:Loc common.cancel}" Width="120" Margin="0,0,10,0" Click="CancelClick" />
+                    <Button Content="{helpers:Loc review.button.apply}" Width="240" Style="{StaticResource SuccessButtonStyle}" Click="ApplyClick" />
                 </StackPanel>
             </DockPanel>
         </Border>
