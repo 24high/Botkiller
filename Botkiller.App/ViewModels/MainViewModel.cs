@@ -33,6 +33,7 @@ namespace Botkiller.App.ViewModels
         private string statusMessageKey;
         private object[] statusMessageArguments;
         private int progressValue;
+        private bool isProgressIndeterminate;
         private bool isBusy;
         private string lastBackupManifestPath;
         private ServiceTuningLevel selectedServiceLevel = ServiceTuningLevel.Medium;
@@ -112,6 +113,12 @@ namespace Botkiller.App.ViewModels
         {
             get { return progressValue; }
             set { SetProperty(ref progressValue, value); }
+        }
+
+        public bool IsProgressIndeterminate
+        {
+            get { return isProgressIndeterminate; }
+            set { SetProperty(ref isProgressIndeterminate, value); }
         }
 
         public bool IsBusy
@@ -515,6 +522,7 @@ namespace Botkiller.App.ViewModels
             {
                 IsBusy = true;
                 ProgressValue = 0;
+                IsProgressIndeterminate = true;
                 cancellationTokenSource = new CancellationTokenSource();
                 await operation(cancellationTokenSource.Token).ConfigureAwait(true);
             }
@@ -533,6 +541,7 @@ namespace Botkiller.App.ViewModels
             finally
             {
                 cancellationTokenSource = null;
+                IsProgressIndeterminate = false;
                 IsBusy = false;
                 UpdateCommandStates();
             }
@@ -547,6 +556,7 @@ namespace Botkiller.App.ViewModels
                     return;
                 }
 
+                IsProgressIndeterminate = false;
                 ProgressValue = info.Percent;
                 statusMessageKey = null;
                 statusMessageArguments = null;

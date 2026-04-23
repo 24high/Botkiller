@@ -172,6 +172,11 @@ namespace Botkiller.App.Services
                 return true;
             }
 
+            if (TryGet(CurrentLanguageCode, value, out translated) || TryGet(DefaultLanguageCode, value, out translated) || TryGet("en", value, out translated))
+            {
+                return true;
+            }
+
             if (TryTranslatePrefix(value, "Sichere ", "progress.backupItem", out translated))
             {
                 return true;
@@ -277,6 +282,9 @@ namespace Botkiller.App.Services
 
             Add(de, en, es, fr, it, hi, zh, ru, "common.cancel", "Abbrechen", "Cancel", "Cancelar", "Annuler", "Annulla", "रद्द करें", "取消", "Отмена");
             Add(de, en, es, fr, it, hi, zh, ru, "common.close", "Schließen", "Close", "Cerrar", "Fermer", "Chiudi", "बंद करें", "关闭", "Закрыть");
+            Add(de, en, es, fr, it, hi, zh, ru, "common.ok", "OK", "OK", "OK", "OK", "OK", "ठीक", "确定", "ОК");
+            Add(de, en, es, fr, it, hi, zh, ru, "common.yes", "Ja", "Yes", "Sí", "Oui", "Sì", "हाँ", "是", "Да");
+            Add(de, en, es, fr, it, hi, zh, ru, "common.no", "Nein", "No", "No", "Non", "No", "नहीं", "否", "Нет");
             Add(de, en, es, fr, it, hi, zh, ru, "main.language", "Sprache", "Language", "Idioma", "Langue", "Lingua", "भाषा", "语言", "Язык");
             Add(de, en, es, fr, it, hi, zh, ru, "main.subtitle", "Defensive Admin- und Forensik-Anwendung für autorisierte Windows-11-Systeme. Standardfluss: Scan, Vorschau, Backup, explizite Bestätigung, dann reversible Änderung.", "Defensive admin and forensics application for authorized Windows 11 systems. Default flow: scan, preview, backup, explicit confirmation, then reversible change.", "Aplicación defensiva de administración y forense para sistemas Windows 11 autorizados. Flujo predeterminado: escaneo, vista previa, copia de seguridad, confirmación explícita y luego cambio reversible.", "Application défensive d'administration et d'analyse forensique pour systèmes Windows 11 autorisés. Flux par défaut : analyse, aperçu, sauvegarde, confirmation explicite, puis modification réversible.", "Applicazione difensiva di amministrazione e analisi forense per sistemi Windows 11 autorizzati. Flusso predefinito: scansione, anteprima, backup, conferma esplicita, quindi modifica reversibile.", "अधिकृत Windows 11 सिस्टमों के लिए रक्षात्मक एडमिन और फॉरेंसिक अनुप्रयोग। डिफ़ॉल्ट प्रवाह: स्कैन, प्रीव्यू, बैकअप, स्पष्ट पुष्टि, फिर रिवर्सिबल बदलाव।", "面向授权 Windows 11 系统的防御型管理与取证应用。默认流程：扫描、预览、备份、明确确认，然后执行可逆更改。", "Защитное административное и криминалистическое приложение для авторизованных систем Windows 11. Стандартный порядок: сканирование, предварительный просмотр, резервное копирование, явное подтверждение, затем обратимое изменение.");
             Add(de, en, es, fr, it, hi, zh, ru, "main.dryRun", "Nur Vorschau / Dry-Run", "Preview only / dry run", "Solo vista previa / simulación", "Aperçu uniquement / simulation", "Solo anteprima / simulazione", "केवल प्रीव्यू / ड्राइ रन", "仅预览 / 演练", "Только предварительный просмотр / пробный запуск");
@@ -615,6 +623,10 @@ namespace Botkiller.App.Services
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "progress.applyItem", "Wende Änderung an: {0}", "Applying change: {0}");
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "progress.backupItem", "Sichere {0}", "Backing up {0}");
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "progress.backupService", "Sichere Dienst {0}", "Backing up service {0}");
+            AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "Bereite Sicherung vor", "Bereite Sicherung vor", "Preparing backup");
+            AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "Erstelle Wiederherstellungspunkt", "Erstelle Wiederherstellungspunkt", "Creating restore point");
+            AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "Schreibe Sicherungsmanifest", "Schreibe Sicherungsmanifest", "Writing backup manifest");
+            AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "Sicherung abgeschlossen", "Sicherung abgeschlossen", "Backup completed");
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "progress.restoreItem", "Wiederherstellung: {0}", "Restoring: {0}");
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "progress.disableService", "Deaktiviere Dienst {0}", "Disabling service {0}");
             AddEnglishFallback(de, en, es, fr, it, hi, zh, ru, "value.restorePointCreatedSequence", "Systemwiederherstellungspunkt erstellt. Sequenz: {0}.", "Restore point created. Sequence: {0}.");

@@ -18,6 +18,8 @@ namespace Botkiller.App.Services
         private const int RestorePointVerificationAttempts = 20;
         private const int RestorePointVerificationDelayMilliseconds = 1000;
         private const int DefaultRestorePointCreationFrequencyMinutes = 24 * 60;
+        private const string SystemRestoreRegistryPath = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore";
+        private const string RestorePointCreationFrequencyValueName = "SystemRestorePointCreationFrequency";
 
         private readonly RegistryHelper registryHelper;
         private readonly TaskSchedulerHelper taskSchedulerHelper;
@@ -34,6 +36,8 @@ namespace Botkiller.App.Services
 
         public BackupManifest CaptureSnapshot(IEnumerable<AutorunItem> autorunItems, IEnumerable<ServiceScanResult> serviceItems, bool dryRun, IProgress<ScanProgressInfo> progress, CancellationToken cancellationToken)
         {
+            progress?.Report(new ScanProgressInfo { Stage = "Backup", Message = "Bereite Sicherung vor", Percent = 0 });
+
             var manifest = new BackupManifest
             {
                 ManifestVersion = "1.0",
@@ -45,14 +49,16 @@ namespace Botkiller.App.Services
                 BackupDirectory = CreateBackupDirectory()
             };
 
+            cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report(new ScanProgressInfo { Stage = "Backup", Message = "Erstelle Wiederherstellungspunkt", Percent = 2 });
             Directory.CreateDirectory(manifest.BackupDirectory);
             manifest.RestorePointResult = TryCreateRestorePoint("Botkiller Pre-Change Snapshot");
             LogRestorePointResult(manifest.RestorePointResult);
 
             var allAutoruns = autorunItems == null ? new List<AutorunItem>() : autorunItems.ToList();
             var allServices = serviceItems == null ? new List<ServiceScanResult>() : serviceItems.ToList();
-            var total = allAutoruns.Count + allServices.Count;
-            var processed = 0;
+            var total = allAutoruns.Count + allServices.Count + 2;
+            var processed = 1;
 
             foreach (var item in allAutoruns)
             {
@@ -68,7 +74,10 @@ namespace Botkiller.App.Services
                 CaptureServiceSnapshot(manifest, service);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report(new ScanProgressInfo { Stage = "Backup", Message = "Schreibe Sicherungsmanifest", Percent = CalculatePercent(++processed, total) });
             SaveManifest(manifest);
+            progress?.Report(new ScanProgressInfo { Stage = "Backup", Message = "Sicherung abgeschlossen", Percent = 100 });
             return manifest;
         }
 
@@ -363,6 +372,7 @@ namespace Botkiller.App.Services
                 var requestStartedUtc = DateTime.UtcNow;
                 var previousMaxSequenceNumber = GetRestorePoints().Select(item => item.SequenceNumber).DefaultIfEmpty(-1).Max();
 
+                using (TemporarilyDisableRestorePointFrequencyLimit())
                 using (var systemRestore = new ManagementClass("\\\\.\\root\\default", "SystemRestore", null))
                 using (var inputParameters = systemRestore.GetMethodParameters("CreateRestorePoint"))
                 {
@@ -517,9 +527,9 @@ namespace Botkiller.App.Services
 
         private static int GetRestorePointCreationFrequencyMinutes()
         {
-            using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore"))
+            using (var key = Registry.LocalMachine.OpenSubKey(SystemRestoreRegistryPath))
             {
-                if (TryReadRegistryDword(key, "SystemRestorePointCreationFrequency", out var restorePointFrequency))
+                if (TryReadRegistryDword(key, RestorePointCreationFrequencyValueName, out var restorePointFrequency))
                 {
                     return Math.Max(restorePointFrequency, 0);
                 }
@@ -532,14 +542,14 @@ namespace Botkiller.App.Services
         {
             var hints = new List<string>();
 
-            using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore"))
+            using (var key = Registry.LocalMachine.OpenSubKey(SystemRestoreRegistryPath))
             {
                 if (TryReadRegistryDword(key, "DisableSR", out var disableSystemRestore) && disableSystemRestore != 0)
                 {
                     hints.Add("Systemwiederherstellung ist per Registry deaktiviert.");
                 }
 
-                if (TryReadRegistryDword(key, "SystemRestorePointCreationFrequency", out var restorePointFrequency) && restorePointFrequency > 0)
+                if (TryReadRegistryDword(key, RestorePointCreationFrequencyValueName, out var restorePointFrequency) && restorePointFrequency > 0)
                 {
                     hints.Add("Windows-Frequenzlimit für Wiederherstellungspunkte: " + restorePointFrequency.ToString(CultureInfo.InvariantCulture) + " Minute(n).");
                 }
@@ -595,6 +605,43 @@ namespace Botkiller.App.Services
             }
         }
 
+        private IDisposable TemporarilyDisableRestorePointFrequencyLimit()
+        {
+            try
+            {
+                using (var key = Registry.LocalMachine.OpenSubKey(SystemRestoreRegistryPath, true))
+                {
+                    if (key == null)
+                    {
+                        return NoOpDisposable.Instance;
+                    }
+
+                    var rawValue = key.GetValue(RestorePointCreationFrequencyValueName, null);
+                    if (rawValue == null)
+                    {
+                        key.SetValue(RestorePointCreationFrequencyValueName, 0, RegistryValueKind.DWord);
+                        logService.Info("Windows-Frequenzlimit für Wiederherstellungspunkte wurde temporär deaktiviert.");
+                        return new RestorePointFrequencyScope(logService, false, 0);
+                    }
+
+                    var originalValue = Convert.ToInt32(rawValue, CultureInfo.InvariantCulture);
+                    if (originalValue <= 0)
+                    {
+                        return NoOpDisposable.Instance;
+                    }
+
+                    key.SetValue(RestorePointCreationFrequencyValueName, 0, RegistryValueKind.DWord);
+                    logService.Info("Windows-Frequenzlimit für Wiederherstellungspunkte wurde temporär deaktiviert.");
+                    return new RestorePointFrequencyScope(logService, true, originalValue);
+                }
+            }
+            catch (Exception ex)
+            {
+                logService.Warn("Windows-Frequenzlimit für Wiederherstellungspunkte konnte nicht temporär deaktiviert werden: " + ex.Message);
+                return NoOpDisposable.Instance;
+            }
+        }
+
         private sealed class RestorePointInfo
         {
             public int SequenceNumber { get; set; }
@@ -602,6 +649,70 @@ namespace Botkiller.App.Services
             public string Description { get; set; }
 
             public DateTime? CreatedUtc { get; set; }
+        }
+
+        private sealed class RestorePointFrequencyScope : IDisposable
+        {
+            private readonly LogService logService;
+            private readonly bool hadOriginalValue;
+            private readonly int originalValue;
+            private bool disposed;
+
+            public RestorePointFrequencyScope(LogService logService, bool hadOriginalValue, int originalValue)
+            {
+                this.logService = logService;
+                this.hadOriginalValue = hadOriginalValue;
+                this.originalValue = originalValue;
+            }
+
+            public void Dispose()
+            {
+                if (disposed)
+                {
+                    return;
+                }
+
+                disposed = true;
+
+                try
+                {
+                    using (var key = Registry.LocalMachine.OpenSubKey(SystemRestoreRegistryPath, true))
+                    {
+                        if (key == null)
+                        {
+                            return;
+                        }
+
+                        if (hadOriginalValue)
+                        {
+                            key.SetValue(RestorePointCreationFrequencyValueName, originalValue, RegistryValueKind.DWord);
+                        }
+                        else
+                        {
+                            key.DeleteValue(RestorePointCreationFrequencyValueName, false);
+                        }
+                    }
+
+                    logService.Info("Windows-Frequenzlimit für Wiederherstellungspunkte wurde wiederhergestellt.");
+                }
+                catch (Exception ex)
+                {
+                    logService.Warn("Windows-Frequenzlimit für Wiederherstellungspunkte konnte nicht zurückgesetzt werden: " + ex.Message);
+                }
+            }
+        }
+
+        private sealed class NoOpDisposable : IDisposable
+        {
+            public static readonly NoOpDisposable Instance = new NoOpDisposable();
+
+            private NoOpDisposable()
+            {
+            }
+
+            public void Dispose()
+            {
+            }
         }
 
         private static RegistryValueKind ParseRegistryValueKind(string valueKind)

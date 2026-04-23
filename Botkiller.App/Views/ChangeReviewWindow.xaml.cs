@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 
 namespace Botkiller.App.Views
 {
@@ -18,6 +20,8 @@ namespace Botkiller.App.Views
             ScanOnlyItems = new ObservableCollection<ChangeReviewItem>(allItems.Where(item => item != null && item.IsNotifyOnly));
 
             DataContext = this;
+            StateChanged += OnStateChanged;
+            UpdateMaximizeRestoreGlyph();
         }
 
         public ObservableCollection<ChangeReviewItem> Items { get; private set; }
@@ -44,6 +48,53 @@ namespace Botkiller.App.Views
         private void CancelClick(object sender, RoutedEventArgs e)
         {
             DialogResult = false;
+        }
+
+        private void TitleBar_OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ClickCount == 2)
+            {
+                ToggleWindowState();
+                return;
+            }
+
+            DragMove();
+        }
+
+        private void MinimizeButton_OnClick(object sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState.Minimized;
+        }
+
+        private void MaximizeRestoreButton_OnClick(object sender, RoutedEventArgs e)
+        {
+            ToggleWindowState();
+        }
+
+        private void CloseButton_OnClick(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+
+        private void OnStateChanged(object sender, System.EventArgs e)
+        {
+            UpdateMaximizeRestoreGlyph();
+        }
+
+        private void ToggleWindowState()
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        }
+
+        private void UpdateMaximizeRestoreGlyph()
+        {
+            var maximizeRestoreIcon = FindName("MaximizeRestoreIcon") as TextBlock;
+            if (maximizeRestoreIcon == null)
+            {
+                return;
+            }
+
+            maximizeRestoreIcon.Text = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
         }
     }
 

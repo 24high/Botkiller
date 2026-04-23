@@ -12,22 +12,22 @@ namespace Botkiller.App.Services
     {
         public bool Confirm(string title, string message, MessageBoxImage image)
         {
-            return MessageBox.Show(message, title, MessageBoxButton.YesNo, image, MessageBoxResult.No) == MessageBoxResult.Yes;
+            return ShowMessageDialog(title, message, image, MessageBoxButton.YesNo, MessageBoxResult.No) == MessageBoxResult.Yes;
         }
 
         public void ShowInfo(string title, string message)
         {
-            MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Information);
+            ShowMessageDialog(title, message, MessageBoxImage.Information, MessageBoxButton.OK, MessageBoxResult.OK);
         }
 
         public void ShowWarning(string title, string message)
         {
-            MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            ShowMessageDialog(title, message, MessageBoxImage.Warning, MessageBoxButton.OK, MessageBoxResult.OK);
         }
 
         public void ShowError(string title, string message)
         {
-            MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Error);
+            ShowMessageDialog(title, message, MessageBoxImage.Error, MessageBoxButton.OK, MessageBoxResult.OK);
         }
 
         public void ShowCleanupSummary(string title, string summaryMessage, IEnumerable<string> errors)
@@ -87,6 +87,18 @@ namespace Botkiller.App.Services
             }
 
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+
+        private static MessageBoxResult ShowMessageDialog(string title, string message, MessageBoxImage image, MessageBoxButton buttons, MessageBoxResult defaultResult)
+        {
+            var dialog = new MessageDialogWindow(title, message, image, buttons, defaultResult);
+            if (Application.Current != null && Application.Current.MainWindow != null && Application.Current.MainWindow != dialog)
+            {
+                dialog.Owner = Application.Current.MainWindow;
+            }
+
+            dialog.ShowDialog();
+            return dialog.Result;
         }
     }
 }

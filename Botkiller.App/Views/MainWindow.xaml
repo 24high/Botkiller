@@ -670,7 +670,7 @@
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="Progress" Foreground="{StaticResource MutedTextBrush}" FontSize="12" Margin="0,0,0,6" />
-                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" />
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding IsProgressIndeterminate}" />
                     </StackPanel>
                 </Grid>
             </Border>
