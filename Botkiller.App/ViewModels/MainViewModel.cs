@@ -347,6 +347,8 @@ namespace Botkiller.App.ViewModels
                 }
             }
 
+            ApplyCompletionNotification completionNotification = null;
+
             await ExecuteBusyOperationAsync(async token =>
             {
                 var progress = CreateProgressHandler();
@@ -384,15 +386,26 @@ namespace Botkiller.App.ViewModels
                     logService.Info(StatusMessage);
                 }
 
-                if (cleanupErrors.Any())
-                {
-                    userPromptService.ShowCleanupSummary(localizationService["cleanupSummary.windowTitle"], BuildCleanupCompletionMessage(), cleanupErrors.Select(localizationService.TranslateValue).ToList());
-                }
-                else
-                {
-                    userPromptService.ShowInfo(localizationService["dialog.cleanup.completedTitle"], BuildCleanupCompletionMessage());
-                }
+                completionNotification = new ApplyCompletionNotification(
+                    cleanupErrors.Any(),
+                    localizationService["cleanupSummary.windowTitle"],
+                    localizationService["dialog.cleanup.completedTitle"],
+                    BuildCleanupCompletionMessage(),
+                    cleanupErrors.Select(localizationService.TranslateValue).ToList());
             }, "error.applyFailed").ConfigureAwait(true);
+
+            if (completionNotification == null)
+            {
+                return;
+            }
+
+            if (completionNotification.HasErrors)
+            {
+                userPromptService.ShowCleanupSummary(completionNotification.SummaryTitle, completionNotification.MessageTitle, completionNotification.Message, completionNotification.Errors);
+                return;
+            }
+
+            userPromptService.ShowInfo(completionNotification.MessageTitle, completionNotification.Message);
         }
 
         private async Task RestoreAsync()
@@ -731,6 +744,28 @@ namespace Botkiller.App.ViewModels
             {
                 get { return ForcedAutoruns.Any() || ForcedServices.Any(); }
             }
+        }
+
+        private sealed class ApplyCompletionNotification
+        {
+            public ApplyCompletionNotification(bool hasErrors, string summaryTitle, string messageTitle, string message, IList<string> errors)
+            {
+                HasErrors = hasErrors;
+                SummaryTitle = summaryTitle;
+                MessageTitle = messageTitle;
+                Message = message;
+                Errors = errors ?? new List<string>();
+            }
+
+            public bool HasErrors { get; private set; }
+
+            public string SummaryTitle { get; private set; }
+
+            public string MessageTitle { get; private set; }
+
+            public string Message { get; private set; }
+
+            public IList<string> Errors { get; private set; }
         }
 
         private void UpdateCommandStates()

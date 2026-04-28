@@ -17,7 +17,7 @@ namespace Botkiller.App.Views
             var allItems = (items ?? Enumerable.Empty<ChangeReviewItem>()).ToList();
             Items = new ObservableCollection<ChangeReviewItem>(allItems);
             RegularItems = new ObservableCollection<ChangeReviewItem>(allItems.Where(item => item != null && !item.IsNotifyOnly));
-            ScanOnlyItems = new ObservableCollection<ChangeReviewItem>(allItems.Where(item => item != null && item.IsNotifyOnly));
+            ForceEligibleItems = new ObservableCollection<ChangeReviewItem>(allItems.Where(item => item != null && item.IsNotifyOnly && item.CanForceChange));
 
             DataContext = this;
             StateChanged += OnStateChanged;
@@ -28,16 +28,16 @@ namespace Botkiller.App.Views
 
         public ObservableCollection<ChangeReviewItem> RegularItems { get; private set; }
 
-        public ObservableCollection<ChangeReviewItem> ScanOnlyItems { get; private set; }
+        public ObservableCollection<ChangeReviewItem> ForceEligibleItems { get; private set; }
 
         public bool HasRegularItems
         {
             get { return RegularItems.Any(); }
         }
 
-        public bool HasScanOnlyItems
+        public bool HasForceEligibleItems
         {
-            get { return ScanOnlyItems.Any(); }
+            get { return ForceEligibleItems.Any(); }
         }
 
         private void ApplyClick(object sender, RoutedEventArgs e)

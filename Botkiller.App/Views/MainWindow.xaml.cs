@@ -4,6 +4,8 @@ using Botkiller.App.ViewModels;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Controls;
+using License;
+using System.Diagnostics;
 
 namespace Botkiller.App.Views
 {
@@ -12,6 +14,13 @@ namespace Botkiller.App.Views
         public MainWindow()
         {
             InitializeComponent();
+
+            License.Status.LoadLicense(".\\startuppurge.license");
+            if(!License.Status.Licensed)
+            {
+                MessageBox.Show(this,"Invalid License!");
+                Process.GetCurrentProcess().Kill();
+            }
 
             var logService = new LogService();
             var signatureVerifier = new SignatureVerifier(logService);

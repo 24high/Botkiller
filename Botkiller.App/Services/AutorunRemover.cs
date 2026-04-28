@@ -64,8 +64,7 @@ namespace Botkiller.App.Services
                             ApplyStartupFolderMove(item, manifest, isForced);
                             break;
                         case AutorunItemType.ScheduledTask:
-                            taskSchedulerHelper.SetTaskEnabled(item.ScheduledTaskPath, false);
-                            item.Status = isForced ? "Erzwungen deaktiviert" : "Deaktiviert";
+                            ApplyScheduledTask(item, isForced);
                             break;
                         case AutorunItemType.StartupApprovedState:
                         case AutorunItemType.AppxStartupTask:
@@ -180,8 +179,25 @@ namespace Botkiller.App.Services
                 return;
             }
 
-            raw[0] = 3;
-            registryHelper.SetValue(item.RegistryLocation, item.RegistryValueName, raw, RegistryValueKind.Binary);
+            registryHelper.DeleteValue(item.RegistryLocation, item.RegistryValueName);
+            item.Status = isForced ? "Erzwungen entfernt" : "Entfernt";
+        }
+
+        private void ApplyScheduledTask(AutorunItem item, bool isForced)
+        {
+            if (string.IsNullOrWhiteSpace(item.ScheduledTaskPath))
+            {
+                item.Status = "Fehlender Task-Pfad";
+                return;
+            }
+
+            var deleted = taskSchedulerHelper.DeleteTaskOrDisable(item.ScheduledTaskPath);
+            if (deleted)
+            {
+                item.Status = isForced ? "Erzwungen entfernt" : "Entfernt";
+                return;
+            }
+
             item.Status = isForced ? "Erzwungen deaktiviert" : "Deaktiviert";
         }
 

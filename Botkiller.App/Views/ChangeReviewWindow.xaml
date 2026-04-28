@@ -176,28 +176,28 @@
                                 </Grid.RowDefinitions>
 
                                 <StackPanel Margin="0,0,0,10">
-                                    <TextBlock FontSize="17" FontWeight="SemiBold" Text="{helpers:Loc review.scanOnly.title}" />
+                                    <TextBlock FontSize="17" FontWeight="SemiBold" Text="{helpers:Loc review.forceEligible.title}" />
                                     <TextBlock Margin="0,4,0,0"
                                                Style="{StaticResource CaptionTextStyle}"
                                                TextWrapping="Wrap"
-                                               Text="{helpers:Loc review.scanOnly.description}" />
+                                               Text="{helpers:Loc review.forceEligible.description}" />
                                 </StackPanel>
 
                                 <Grid Grid.Row="1">
                                     <TextBlock HorizontalAlignment="Center"
                                                VerticalAlignment="Center"
                                                Style="{StaticResource CaptionTextStyle}"
-                                               Visibility="{Binding HasScanOnlyItems, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Invert}"
-                                               Text="{helpers:Loc review.scanOnly.empty}" />
+                                               Visibility="{Binding HasForceEligibleItems, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Invert}"
+                                               Text="{helpers:Loc review.forceEligible.empty}" />
 
-                                    <DataGrid ItemsSource="{Binding ScanOnlyItems}"
+                                    <DataGrid ItemsSource="{Binding ForceEligibleItems}"
                                               AutoGenerateColumns="False"
                                               CanUserAddRows="False"
                                               IsReadOnly="False"
                                               SelectionMode="Extended"
                                               AlternationCount="2"
                                               FrozenColumnCount="4"
-                                              Visibility="{Binding HasScanOnlyItems, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                              Visibility="{Binding HasForceEligibleItems, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <DataGrid.Columns>
                                             <DataGridCheckBoxColumn Header="{helpers:Loc review.column.apply}" Binding="{Binding ApplyChange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70" />
                                             <DataGridTemplateColumn Header="{helpers:Loc review.column.force}" Width="85">
@@ -225,6 +225,7 @@
                                 </Grid>
                             </Grid>
                         </Border>
+
                     </Grid>
                 </Border>
 

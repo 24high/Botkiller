@@ -41,6 +41,15 @@ namespace Botkiller.App.Services
             dialog.ShowDialog();
         }
 
+        public void ShowCleanupSummary(string windowTitle, string summaryMessageTitle, string summaryMessage, IEnumerable<string> errors)
+        {
+            var effectiveSummary = string.IsNullOrWhiteSpace(summaryMessageTitle)
+                ? summaryMessage
+                : summaryMessageTitle + "\n\n" + (summaryMessage ?? string.Empty);
+
+            ShowCleanupSummary(windowTitle, effectiveSummary, errors);
+        }
+
         public bool ReviewPendingChanges(IList<ChangeReviewItem> items)
         {
             var dialog = new ChangeReviewWindow(items);

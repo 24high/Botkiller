@@ -65,6 +65,47 @@ namespace Botkiller.App.Services
             }
         }
 
+        public void DeleteTask(string taskPath)
+        {
+            dynamic service = CreateService();
+            dynamic folder = service.GetFolder(GetTaskFolder(taskPath));
+            try
+            {
+                folder.DeleteTask(GetTaskName(taskPath), 0);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException("Task konnte nicht gelöscht werden: " + GetTaskName(taskPath), ex);
+            }
+        }
+
+        public bool DeleteTaskOrDisable(string taskPath)
+        {
+            dynamic service = CreateService();
+            dynamic folder = service.GetFolder(GetTaskFolder(taskPath));
+            var taskName = GetTaskName(taskPath);
+
+            try
+            {
+                folder.DeleteTask(taskName, 0);
+                return true;
+            }
+            catch (Exception deleteException)
+            {
+                try
+                {
+                    dynamic task = folder.GetTask(taskName);
+                    task.Enabled = false;
+                    logService.Warn(string.Format("Task-Löschung blockiert, Aufgabe wurde stattdessen deaktiviert: {0} ({1})", taskPath, deleteException.Message));
+                    return false;
+                }
+                catch (Exception disableException)
+                {
+                    throw new InvalidOperationException("Task konnte weder gelöscht noch deaktiviert werden: " + taskName, new AggregateException(deleteException, disableException));
+                }
+            }
+        }
+
         public void RegisterTaskFromXml(string taskPath, string xml)
         {
             dynamic service = CreateService();
