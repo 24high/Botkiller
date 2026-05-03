@@ -160,9 +160,9 @@ namespace Botkiller.App.Services
                     }
                     break;
                 case AutorunItemType.StartupFolderFile:
-                    if (!string.IsNullOrWhiteSpace(item.OriginalFilePath) && File.Exists(item.OriginalFilePath))
+                    if (!string.IsNullOrWhiteSpace(item.OriginalFilePath) && PathHelper.SafeFileExists(item.OriginalFilePath))
                     {
-                        var backupPath = Path.Combine(manifest.BackupDirectory, "Files", Guid.NewGuid().ToString("N") + "-" + Path.GetFileName(item.OriginalFilePath));
+                        var backupPath = Path.Combine(manifest.BackupDirectory, "Files", Guid.NewGuid().ToString("N") + "-" + PathHelper.SafeGetFileName(item.OriginalFilePath));
                         Directory.CreateDirectory(Path.GetDirectoryName(backupPath));
                         File.Copy(item.OriginalFilePath, backupPath, true);
                         manifest.Entries.Add(new BackupEntry
@@ -326,7 +326,7 @@ namespace Botkiller.App.Services
 
         private void RestoreFile(BackupEntry entry)
         {
-            if (string.IsNullOrWhiteSpace(entry.BackupPath) || !File.Exists(entry.BackupPath) || string.IsNullOrWhiteSpace(entry.OriginalPath))
+            if (string.IsNullOrWhiteSpace(entry.BackupPath) || !PathHelper.SafeFileExists(entry.BackupPath) || string.IsNullOrWhiteSpace(entry.OriginalPath))
             {
                 return;
             }
@@ -337,7 +337,7 @@ namespace Botkiller.App.Services
                 Directory.CreateDirectory(originalDirectory);
             }
 
-            if (File.Exists(entry.OriginalPath))
+            if (PathHelper.SafeFileExists(entry.OriginalPath))
             {
                 var conflictPath = entry.OriginalPath + ".conflict-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
                 File.Move(entry.OriginalPath, conflictPath);
@@ -349,7 +349,7 @@ namespace Botkiller.App.Services
 
         private void RestoreTask(BackupEntry entry)
         {
-            if (!string.IsNullOrWhiteSpace(entry.ScheduledTaskXmlPath) && File.Exists(entry.ScheduledTaskXmlPath))
+            if (!string.IsNullOrWhiteSpace(entry.ScheduledTaskXmlPath) && PathHelper.SafeFileExists(entry.ScheduledTaskXmlPath))
             {
                 var xml = File.ReadAllText(entry.ScheduledTaskXmlPath, Encoding.UTF8);
                 taskSchedulerHelper.RegisterTaskFromXml(entry.ScheduledTaskPath, xml);

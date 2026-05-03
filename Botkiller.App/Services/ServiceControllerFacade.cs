@@ -116,7 +116,7 @@ namespace Botkiller.App.Services
                     var companyName = string.Empty;
                     var isMicrosoft = false;
 
-                    if (!string.IsNullOrWhiteSpace(normalizedBinaryPath) && File.Exists(normalizedBinaryPath))
+                    if (!string.IsNullOrWhiteSpace(normalizedBinaryPath) && PathHelper.SafeFileExists(normalizedBinaryPath))
                     {
                         var verification = signatureVerifier.VerifyFile(normalizedBinaryPath);
                         publisher = verification.Publisher ?? string.Empty;

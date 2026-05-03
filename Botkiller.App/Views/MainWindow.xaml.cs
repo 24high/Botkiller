@@ -19,7 +19,7 @@ namespace Botkiller.App.Views
             if(!License.Status.Licensed)
             {
                 MessageBox.Show(this,"Invalid License!");
-                Process.GetCurrentProcess().Kill();
+                //Process.GetCurrentProcess().Kill();
             }
 
             var logService = new LogService();

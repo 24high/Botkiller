@@ -93,7 +93,7 @@ namespace Botkiller.App.Services
                     findings.Add(CreateFinding("Ungewöhnlicher Treiberpfad", driver.DisplayName ?? driver.ServiceName, driver.ResolvedFilePath, driver.RegistryImagePath, driver.ServiceName, 60, "Treiber liegt außerhalb typischer Systempfade.", driver.ResolvedFilePath));
                 }
 
-                if (!string.IsNullOrWhiteSpace(driver.LoadedModulePath) && !string.IsNullOrWhiteSpace(driver.ResolvedFilePath) && !string.Equals(Path.GetFileName(driver.LoadedModulePath), Path.GetFileName(driver.ResolvedFilePath), StringComparison.OrdinalIgnoreCase))
+                if (!string.IsNullOrWhiteSpace(driver.LoadedModulePath) && !string.IsNullOrWhiteSpace(driver.ResolvedFilePath) && !string.Equals(PathHelper.SafeGetFileName(driver.LoadedModulePath), PathHelper.SafeGetFileName(driver.ResolvedFilePath), StringComparison.OrdinalIgnoreCase))
                 {
                     findings.Add(CreateFinding("Pfad-Korrelation", driver.DisplayName ?? driver.ServiceName, driver.LoadedModulePath, driver.ResolvedFilePath, driver.ServiceName, 70, "Geladener Modulpfad und Registrypfad weichen ab.", driver.ResolvedFilePath));
                 }
@@ -102,7 +102,7 @@ namespace Botkiller.App.Services
                 {
                     var normalizedWmi = NormalizeDriverPath(driver.WmiImagePath);
                     var normalizedRegistry = NormalizeDriverPath(driver.RegistryImagePath);
-                    if (!string.IsNullOrWhiteSpace(normalizedWmi) && !string.IsNullOrWhiteSpace(normalizedRegistry) && !string.Equals(Path.GetFileName(normalizedWmi), Path.GetFileName(normalizedRegistry), StringComparison.OrdinalIgnoreCase))
+                    if (!string.IsNullOrWhiteSpace(normalizedWmi) && !string.IsNullOrWhiteSpace(normalizedRegistry) && !string.Equals(PathHelper.SafeGetFileName(normalizedWmi), PathHelper.SafeGetFileName(normalizedRegistry), StringComparison.OrdinalIgnoreCase))
                     {
                         findings.Add(CreateFinding("SCM/WMI-Pfadabweichung", driver.DisplayName ?? driver.ServiceName, normalizedRegistry, normalizedWmi, driver.ServiceName, 68, "WMI- und Dienstkonfiguration verweisen auf unterschiedliche Treiberdateien.", normalizedRegistry));
                     }
@@ -198,12 +198,12 @@ namespace Botkiller.App.Services
         {
             var tasks = new HashSet<string>(taskSchedulerHelper.EnumerateTasks(true).Select(task => task.Path.TrimStart('\\')), StringComparer.OrdinalIgnoreCase);
             var tasksRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "Tasks");
-            if (!Directory.Exists(tasksRoot))
+            if (!PathHelper.SafeDirectoryExists(tasksRoot))
             {
                 return;
             }
 
-            foreach (var file in Directory.GetFiles(tasksRoot, "*", SearchOption.AllDirectories))
+            foreach (var file in PathHelper.SafeEnumerateFiles(tasksRoot, "*", SearchOption.AllDirectories))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var relative = file.Substring(tasksRoot.Length).TrimStart('\\');

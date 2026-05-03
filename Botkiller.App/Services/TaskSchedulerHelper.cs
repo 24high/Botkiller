@@ -1,3 +1,4 @@
+using Botkiller.App.Helpers;
 using Botkiller.App.Models;
 using System;
 using System.Collections.Generic;
@@ -216,7 +217,7 @@ namespace Botkiller.App.Services
                 return string.Empty;
             }
 
-            return Path.GetFileName(fullPath.TrimEnd('\\'));
+            return PathHelper.SafeGetFileName(fullPath.TrimEnd('\\'));
         }
     }
 }

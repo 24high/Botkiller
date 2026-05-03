@@ -58,11 +58,11 @@ namespace Botkiller.App.Services
                     StartMode = service.StartMode,
                     ServiceType = wmi == null ? "Driver" : Convert.ToString(wmi["ServiceType"], CultureInfo.InvariantCulture),
                     IsLoaded = !string.IsNullOrWhiteSpace(matchedLoadedPath),
-                    FileExists = !string.IsNullOrWhiteSpace(resolvedPath) && File.Exists(resolvedPath),
+                    FileExists = !string.IsNullOrWhiteSpace(resolvedPath) && PathHelper.SafeFileExists(resolvedPath),
                     IsBootStart = string.Equals(service.StartMode, "Boot", StringComparison.OrdinalIgnoreCase) || string.Equals(service.StartMode, "System", StringComparison.OrdinalIgnoreCase),
                     IsMinifilter = TryGetMinifilterAltitude(service.ServiceName, out var altitude),
                     MinifilterAltitude = altitude,
-                    PeInspection = !string.IsNullOrWhiteSpace(resolvedPath) && File.Exists(resolvedPath) ? peInspector.Inspect(resolvedPath) : new PeInspectionResult()
+                    PeInspection = !string.IsNullOrWhiteSpace(resolvedPath) && PathHelper.SafeFileExists(resolvedPath) ? peInspector.Inspect(resolvedPath) : new PeInspectionResult()
                 };
 
                 if (record.FileExists)
@@ -92,16 +92,16 @@ namespace Botkiller.App.Services
                 var normalized = NormalizeDriverPath(loadedModule);
                 results.Add(new DriverInventoryRecord
                 {
-                    ServiceName = Path.GetFileNameWithoutExtension(normalized),
+                    ServiceName = PathHelper.SafeGetFileNameWithoutExtension(normalized),
                     DisplayName = "Geladener Treiber ohne eindeutige Dienstzuordnung",
                     LoadedModulePath = loadedModule,
                     ResolvedFilePath = normalized,
                     IsLoaded = true,
-                    FileExists = File.Exists(normalized),
-                    SignatureStatus = File.Exists(normalized) ? signatureVerifier.VerifyFile(normalized).State.ToString() : "Datei fehlt",
-                    Publisher = File.Exists(normalized) ? signatureVerifier.VerifyFile(normalized).Publisher : string.Empty,
-                    Sha256 = File.Exists(normalized) ? HashHelper.ComputeSha256(normalized) : string.Empty,
-                    PeInspection = File.Exists(normalized) ? peInspector.Inspect(normalized) : new PeInspectionResult()
+                    FileExists = PathHelper.SafeFileExists(normalized),
+                    SignatureStatus = PathHelper.SafeFileExists(normalized) ? signatureVerifier.VerifyFile(normalized).State.ToString() : "Datei fehlt",
+                    Publisher = PathHelper.SafeFileExists(normalized) ? signatureVerifier.VerifyFile(normalized).Publisher : string.Empty,
+                    Sha256 = PathHelper.SafeFileExists(normalized) ? HashHelper.ComputeSha256(normalized) : string.Empty,
+                    PeInspection = PathHelper.SafeFileExists(normalized) ? peInspector.Inspect(normalized) : new PeInspectionResult()
                 });
             }
 
@@ -175,8 +175,8 @@ namespace Botkiller.App.Services
                 return string.Empty;
             }
 
-            var fileName = Path.GetFileName(normalizedPath);
-            return loadedModules.FirstOrDefault(module => string.Equals(Path.GetFileName(NormalizeDriverPath(module)), fileName, StringComparison.OrdinalIgnoreCase));
+            var fileName = PathHelper.SafeGetFileName(normalizedPath);
+            return loadedModules.FirstOrDefault(module => string.Equals(PathHelper.SafeGetFileName(NormalizeDriverPath(module)), fileName, StringComparison.OrdinalIgnoreCase));
         }
     }
 }

@@ -17,7 +17,7 @@ namespace Botkiller.App.Services
 
         public SignatureVerificationResult VerifyFile(string path)
         {
-            if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path))
+            if (string.IsNullOrWhiteSpace(path) || !PathHelper.SafeFileExists(path))
             {
                 return new SignatureVerificationResult
                 {

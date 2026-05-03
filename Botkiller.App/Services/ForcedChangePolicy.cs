@@ -2,7 +2,6 @@ using Botkiller.App.Helpers;
 using Botkiller.App.Models;
 using System;
 using System.Collections.Generic;
-using System.IO;
 
 namespace Botkiller.App.Services
 {
@@ -256,7 +255,7 @@ namespace Botkiller.App.Services
                 return string.Empty;
             }
 
-            return normalized.StartsWith("\\\\", StringComparison.OrdinalIgnoreCase) || Path.IsPathRooted(normalized)
+            return normalized.StartsWith("\\\\", StringComparison.OrdinalIgnoreCase) || PathHelper.SafeIsPathRooted(normalized)
                 ? normalized
                 : string.Empty;
         }

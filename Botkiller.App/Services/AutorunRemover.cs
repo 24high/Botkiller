@@ -1,3 +1,4 @@
+using Botkiller.App.Helpers;
 using Botkiller.App.Models;
 using Microsoft.Win32;
 using System;
@@ -149,7 +150,7 @@ namespace Botkiller.App.Services
                 throw new InvalidOperationException("Kein Backup-Eintrag für Startup-Datei vorhanden: " + item.OriginalFilePath);
             }
 
-            if (File.Exists(item.OriginalFilePath))
+            if (PathHelper.SafeFileExists(item.OriginalFilePath))
             {
                 try
                 {

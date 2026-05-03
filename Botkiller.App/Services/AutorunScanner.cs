@@ -164,24 +164,24 @@ namespace Botkiller.App.Services
 
         private void ScanStartupFolder(ICollection<AutorunItem> results, string folderPath, string mechanismName, string mechanismKey, string userContext, CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+            if (string.IsNullOrWhiteSpace(folderPath) || !PathHelper.SafeDirectoryExists(folderPath))
             {
                 return;
             }
 
-            foreach (var file in Directory.GetFiles(folderPath))
+            foreach (var file in PathHelper.SafeEnumerateFiles(folderPath))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var target = file;
                 var command = file;
 
-                if (string.Equals(Path.GetExtension(file), ".lnk", StringComparison.OrdinalIgnoreCase) && TryResolveShortcut(file, out var shortcutTarget, out var arguments))
+                if (string.Equals(PathHelper.SafeGetExtension(file), ".lnk", StringComparison.OrdinalIgnoreCase) && TryResolveShortcut(file, out var shortcutTarget, out var arguments))
                 {
                     target = shortcutTarget;
                     command = string.IsNullOrWhiteSpace(arguments) ? shortcutTarget : shortcutTarget + " " + arguments;
                 }
 
-                var item = CreateBaseItem(mechanismKey, mechanismName, Path.GetFileName(file), file, command, userContext, ChangeCapability.SafeApply, SuggestedActionKind.Quarantine, AutorunItemType.StartupFolderFile, false);
+                var item = CreateBaseItem(mechanismKey, mechanismName, PathHelper.SafeGetFileName(file), file, command, userContext, ChangeCapability.SafeApply, SuggestedActionKind.Quarantine, AutorunItemType.StartupFolderFile, false);
                 item.OriginalFilePath = file;
                 item.StartType = "Folder";
                 EnrichItem(item, target, true);
@@ -405,7 +405,7 @@ namespace Botkiller.App.Services
                     foreach (var dll in appInit.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        var item = CreateBaseItem("appInitDlls", "AppInit DLLs", Path.GetFileName(dll), location.ToString(), dll, "System", ChangeCapability.ScanOnly, SuggestedActionKind.ReviewManually, AutorunItemType.RegistryValue, false);
+                        var item = CreateBaseItem("appInitDlls", "AppInit DLLs", PathHelper.SafeGetFileName(dll), location.ToString(), dll, "System", ChangeCapability.ScanOnly, SuggestedActionKind.ReviewManually, AutorunItemType.RegistryValue, false);
                         item.RegistryLocation = location;
                         item.RegistryValueName = "AppInit_DLLs";
                         item.RegistryValueKind = RegistryValueKind.String.ToString();
@@ -627,7 +627,7 @@ namespace Botkiller.App.Services
                                     continue;
                                 }
 
-                                var item = CreateBaseItem(branch.Item1, branch.Item2, Path.GetFileName(script), location.ToString(), (script + " " + parameters).Trim(), GetUserContext(hive), ChangeCapability.ScanOnly, SuggestedActionKind.ReviewManually, AutorunItemType.RegistrySubKey, false);
+                                var item = CreateBaseItem(branch.Item1, branch.Item2, PathHelper.SafeGetFileName(script), location.ToString(), (script + " " + parameters).Trim(), GetUserContext(hive), ChangeCapability.ScanOnly, SuggestedActionKind.ReviewManually, AutorunItemType.RegistrySubKey, false);
                                 EnrichItem(item, script, true);
                                 results.Add(item);
                             }
@@ -860,7 +860,7 @@ namespace Botkiller.App.Services
                     continue;
                 }
 
-                var item = CreateBaseItem("appCertDlls", "AppCert DLLs", string.IsNullOrWhiteSpace(value.ValueName) ? Path.GetFileName(command) : value.ValueName, location.ToString(), command, "System", ChangeCapability.ScanOnly, SuggestedActionKind.ReviewManually, AutorunItemType.RegistryValue, true);
+                var item = CreateBaseItem("appCertDlls", "AppCert DLLs", string.IsNullOrWhiteSpace(value.ValueName) ? PathHelper.SafeGetFileName(command) : value.ValueName, location.ToString(), command, "System", ChangeCapability.ScanOnly, SuggestedActionKind.ReviewManually, AutorunItemType.RegistryValue, true);
                 item.RegistryLocation = location;
                 item.RegistryValueName = value.ValueName;
                 item.RegistryValueKind = value.ValueKind.ToString();
@@ -1450,7 +1450,7 @@ namespace Botkiller.App.Services
                 return false;
             }
 
-            var extension = Path.GetExtension(path) ?? string.Empty;
+            var extension = PathHelper.SafeGetExtension(path);
             return !string.Equals(extension, ".dll", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(extension, ".exe", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(extension, ".ocx", StringComparison.OrdinalIgnoreCase)
@@ -1658,15 +1658,15 @@ namespace Botkiller.App.Services
 
             foreach (var folder in scriptFolders)
             {
-                if (!selected.Contains(folder.Item1) || !Directory.Exists(folder.Item3))
+                if (!selected.Contains(folder.Item1) || !PathHelper.SafeDirectoryExists(folder.Item3))
                 {
                     continue;
                 }
 
-                foreach (var file in Directory.GetFiles(folder.Item3, "*", SearchOption.AllDirectories).Where(IsInterestingPolicyScriptArtifact))
+                foreach (var file in PathHelper.SafeEnumerateFiles(folder.Item3, "*", SearchOption.AllDirectories).Where(IsInterestingPolicyScriptArtifact))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var item = CreateBaseItem(folder.Item1, folder.Item2, Path.GetFileName(file), file, file, folder.Item4, ChangeCapability.ScanOnly, SuggestedActionKind.ReviewManually, AutorunItemType.StartupFolderFile, false);
+                    var item = CreateBaseItem(folder.Item1, folder.Item2, PathHelper.SafeGetFileName(file), file, file, folder.Item4, ChangeCapability.ScanOnly, SuggestedActionKind.ReviewManually, AutorunItemType.StartupFolderFile, false);
                     item.OriginalFilePath = file;
                     item.StartType = "PolicyFile";
                     EnrichItem(item, file, true);
@@ -1738,7 +1738,7 @@ namespace Botkiller.App.Services
                 rationaleParts.Add("Befehl enthält Download- oder Encoded-Command-Merkmale.");
             }
 
-            if (!string.IsNullOrWhiteSpace(candidatePath) && File.Exists(candidatePath))
+            if (!string.IsNullOrWhiteSpace(candidatePath) && PathHelper.SafeFileExists(candidatePath))
             {
                 item.Sha256 = HashHelper.ComputeSha256(candidatePath);
 
@@ -1882,8 +1882,8 @@ namespace Botkiller.App.Services
 
         private static bool IsInterestingPolicyScriptArtifact(string path)
         {
-            var extension = Path.GetExtension(path) ?? string.Empty;
-            if (string.Equals(Path.GetFileName(path), "scripts.ini", StringComparison.OrdinalIgnoreCase))
+            var extension = PathHelper.SafeGetExtension(path);
+            if (string.Equals(PathHelper.SafeGetFileName(path), "scripts.ini", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -1899,7 +1899,7 @@ namespace Botkiller.App.Services
 
         private static bool CanVerifySignature(string path)
         {
-            var extension = Path.GetExtension(path) ?? string.Empty;
+            var extension = PathHelper.SafeGetExtension(path);
             return string.Equals(extension, ".exe", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(extension, ".dll", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(extension, ".sys", StringComparison.OrdinalIgnoreCase)
@@ -2026,7 +2026,7 @@ namespace Botkiller.App.Services
             }
 
             var path = PathHelper.NormalizeExecutablePath(item.TargetCommand);
-            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            if (string.IsNullOrWhiteSpace(path) || !PathHelper.SafeFileExists(path))
             {
                 return;
             }
@@ -2165,7 +2165,7 @@ namespace Botkiller.App.Services
                 return false;
             }
 
-            var fileName = Path.GetFileName(path);
+            var fileName = PathHelper.SafeGetFileName(path);
             return SystemLikeBinaryNames.Contains(fileName) && !PathHelper.IsUnderWindowsDirectory(path);
         }
 

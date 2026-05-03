@@ -14,7 +14,7 @@ namespace Botkiller.App.Helpers
         {
             var result = new PeInspectionResult();
 
-            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            if (string.IsNullOrWhiteSpace(path) || !PathHelper.SafeFileExists(path))
             {
                 result.Anomalies.Add("Datei fehlt.");
                 return result;

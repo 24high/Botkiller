@@ -412,7 +412,7 @@ namespace Botkiller.App.Services
         private static string SafeComputeHash(string commandLine)
         {
             var path = PathHelper.NormalizeExecutablePath(commandLine);
-            return File.Exists(path) ? HashHelper.ComputeSha256(path) : string.Empty;
+            return PathHelper.SafeFileExists(path) ? HashHelper.ComputeSha256(path) : string.Empty;
         }
     }
 }
