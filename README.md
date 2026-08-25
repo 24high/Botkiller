@@ -133,3 +133,56 @@ Backups are stored under `%ProgramData%\Botkiller\Backups\<timestamp>` and inclu
 - Rootkit results are heuristics, not absolute proof.
 - Not every legitimate third-party component is malicious; findings still require administrative review.
 - Some Windows 11 configurations expose only partial WMI, event log, or task data. Those cases are logged and not handled aggressively.
+
+## Building
+
+Visual Studio restores the packages listed in `packages.config` and builds the
+project unaided. The Eziriz .NET Reactor SDK is no longer required.
+
+Without Visual Studio:
+
+```bash
+LicenseKit/tools/fetch-bouncycastle.sh packages
+LicenseKit/tools/build-net-framework.sh "Botkiller.App/Botkiller.App.csproj"
+```
+
+That script exists because the dotnet CLI does not import the XAML build
+targets for a legacy WPF project on its own. The CLI additionally wants a
+`System.Web` reference that Visual Studio resolves by itself, so it is not
+carried in the project file.
+
+## Licensing
+
+Botkiller has a **7-day free trial**. It starts on first run — no registration,
+no account, no network connection needed. While it runs, the remaining days
+appear in the window title. When the trial ends, the program asks for a licence
+key and will not start without one.
+
+- **Buy a licence:** <https://decipher2k.com/Tools/security/botkiller/>
+- A key is issued to one email address and covers up to three machines.
+  Activate with the same address you bought it with — the key on its own is not
+  enough.
+- After activation the program runs offline. It revalidates in the background
+  and keeps working for weeks if the licence server cannot be reached, so a
+  connection problem never locks you out.
+
+The same operations are available from the command line:
+
+```bash
+Botkiller.exe --activate <KEY> --email <ADDRESS>
+Botkiller.exe --license-status
+Botkiller.exe --deactivate          # release this machine's slot
+```
+
+On a machine with no internet access, add `--offline-challenge` to the activate
+command and it prints a code instead of contacting the server. Send that code
+to <info@bitgrund.de> and paste the response back with `--offline-activate
+<RESPONSE>`. The same flow sits behind the "Offline activation" link in the
+dialog.
+
+The trial record is signed with an HMAC and kept in two places, so deleting the
+configuration folder or winding the clock back does not grant a second trial.
+To be plain about it: this deters casual reuse. It is not copy protection.
+
+The code in `Botkiller.App/licensing` is vendored from LicenseKit — change it
+there and re-vendor, not here.

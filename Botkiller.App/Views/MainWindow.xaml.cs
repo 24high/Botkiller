@@ -4,8 +4,6 @@ using Botkiller.App.ViewModels;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Controls;
-using License;
-using System.Diagnostics;
 
 namespace Botkiller.App.Views
 {
@@ -15,12 +13,10 @@ namespace Botkiller.App.Views
         {
             InitializeComponent();
 
-            License.Status.LoadLicense(".\\startuppurge.license");
-            if(!License.Status.Licensed)
-            {
-                MessageBox.Show(this,"Invalid License!");
-                //Process.GetCurrentProcess().Kill();
-            }
+            // The licence check runs in App.OnStartup, before this window is
+            // constructed. The .NET Reactor check that used to sit here read
+            // startuppurge.license and only showed a message box, so an
+            // unlicensed copy carried on running anyway.
 
             var logService = new LogService();
             var signatureVerifier = new SignatureVerifier(logService);
