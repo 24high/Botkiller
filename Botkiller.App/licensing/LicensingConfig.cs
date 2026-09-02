@@ -19,9 +19,9 @@ namespace LicenseKit
         public const int ProductCode = 7;
 
         public const string LicensePublicKey =
-            "10f9d0f51605921787c6f5c979768548574c07f9a7e42732f106dfbdeebe6aac";
+            "b3404d9fbfbdae0dab28d99a1bffe1cd6fabb285017c8defa8b76f8ba132acc1";
         public const string TokenPublicKey =
-            "f9f3c900eee474cbe9598400be4d85ed741ac75c6c44b151a5a25413416a6e00";
+            "6d107b885d36bece2db03bc68b84b26f0377d044af41e60265f655f946b9f7d1";
 
         // Per-product HMAC secret for the trial record. This ships inside the
         // program by design (see LicenseKit spec section 9): it deters casual
@@ -29,8 +29,8 @@ namespace LicenseKit
         public const string TrialSecret =
             "7cb3f5d13dd1121eedf310cbefe279d1526368eec0e619ce0067c15394777237";
 
-        public const string ServiceUrl = "https://licensing.decipher2k.com";
-        public const string ProductUrl = "https://decipher2k.com/tools/botkiller.html";
+        public const string ServiceUrl = "https://licensing.bitgrund.de";
+        public const string ProductUrl = "https://bitgrund.de/tools/botkiller.html";
         public const string RepositoryUrl = "https://github.com/24high/Botkiller";
         public const string SupportEmail = "info@bitgrund.de";
 

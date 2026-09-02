@@ -158,7 +158,7 @@ no account, no network connection needed. While it runs, the remaining days
 appear in the window title. When the trial ends, the program asks for a licence
 key and will not start without one.
 
-- **Buy a licence:** <https://decipher2k.com/Tools/security/botkiller/>
+- **Buy a licence:** <https://bitgrund.de/tools/botkiller.html>
 - A key is issued to one email address and covers up to three machines.
   Activate with the same address you bought it with — the key on its own is not
   enough.
